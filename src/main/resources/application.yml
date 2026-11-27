@@ -1,0 +1,16 @@
+spring:
+  application:
+    name: ganeum-server
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      # 시각은 DATETIME(3) UTC로 저장한다(Notion 「DB 테이블 설계」 공통 규칙).
+      hibernate.jdbc.time_zone: UTC
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

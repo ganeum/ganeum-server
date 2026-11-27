@@ -1,0 +1,12 @@
+# 로컬 개발용 DB. bootRun이 Spring Boot Docker Compose 지원으로 띄우고 접속 정보도 여기서 읽는다.
+# 운영 DB(OCI MySQL HeatWave)와 같은 MySQL 8.4 계열이다.
+services:
+  mysql:
+    image: 'mysql:8.4'
+    environment:
+      - 'MYSQL_DATABASE=ganeum'
+      - 'MYSQL_USER=ganeum'
+      - 'MYSQL_PASSWORD=ganeum'
+      - 'MYSQL_ROOT_PASSWORD=ganeum-root'
+    ports:
+      - '127.0.0.1:13306:3306'

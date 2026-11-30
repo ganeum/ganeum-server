@@ -14,24 +14,23 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
 @RestControllerAdvice(basePackages = "com.ganeum")
 public class ApiResponseAdvice implements ResponseBodyAdvice<Object> {
 
-	@Override
-	public boolean supports(MethodParameter returnType, Class<? extends HttpMessageConverter<?>> converterType) {
-		// 문자열 응답은 객체로 감싸면 StringHttpMessageConverter에서 ClassCastException이 난다.
-		return !StringHttpMessageConverter.class.isAssignableFrom(converterType);
-	}
+    @Override
+    public boolean supports(MethodParameter returnType, Class<? extends HttpMessageConverter<?>> converterType) {
+        // 문자열 응답은 객체로 감싸면 StringHttpMessageConverter에서 ClassCastException이 난다.
+        return !StringHttpMessageConverter.class.isAssignableFrom(converterType);
+    }
 
-	@Override
-	public Object beforeBodyWrite(
-			Object body,
-			MethodParameter returnType,
-			MediaType selectedContentType,
-			Class<? extends HttpMessageConverter<?>> selectedConverterType,
-			ServerHttpRequest request,
-			ServerHttpResponse response) {
-		if (body == null || body instanceof ApiResponse<?> || body instanceof ProblemDetail) {
-			return body;
-		}
-		return ApiResponse.ok(body);
-	}
-
+    @Override
+    public Object beforeBodyWrite(
+            Object body,
+            MethodParameter returnType,
+            MediaType selectedContentType,
+            Class<? extends HttpMessageConverter<?>> selectedConverterType,
+            ServerHttpRequest request,
+            ServerHttpResponse response) {
+        if (body == null || body instanceof ApiResponse<?> || body instanceof ProblemDetail) {
+            return body;
+        }
+        return ApiResponse.ok(body);
+    }
 }

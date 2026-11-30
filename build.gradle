@@ -43,7 +43,6 @@ tasks.named('test') {
 	useJUnitPlatform()
 }
 
-// ./gradlew build(check)가 spotlessCheck를 함께 돌린다. 고치려면 ./gradlew spotlessApply.
 spotless {
 	java {
 		target 'src/**/*.java'

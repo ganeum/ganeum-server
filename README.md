@@ -6,10 +6,14 @@
 
 ## 로컬에서 실행
 
+Docker가 켜져 있어야 해요. `bootRun`이 `compose.yaml`의 MySQL 8.4를 띄우고 접속 정보도 거기서 읽어요. 테스트는 Testcontainers로 MySQL을 따로 띄워요.
+
 ```bash
 ./gradlew bootRun   # http://localhost:8080/actuator/health
 ./gradlew build     # 컴파일 + 테스트
 ```
+
+로컬 DB에 직접 접속하려면 `127.0.0.1:13306`, DB·사용자·비밀번호는 `compose.yaml`에 있어요.
 
 ## 패키지
 

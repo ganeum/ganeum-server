@@ -39,3 +39,9 @@ Docker가 켜져 있어야 해요. `bootRun`이 `compose.yaml`의 MySQL 8.4를 �
 | `records` | 내 기록 |
 | `ganeumi` | 가느미 |
 | `global` | 공통: 응답 감싸기, 오류 응답, JSON 시각 형식 |
+
+도메인 패키지 안은 `controller` · `service` · `repository` · `entity` · `dto`로 나눠요. 아래 규칙은 `ArchitectureTest`(ArchUnit)가 `./gradlew build` 때 검사해요.
+
+- `global`은 도메인 패키지를 참조하지 않아요.
+- 참조는 controller → service → repository 한 방향이에요. 컨트롤러는 리포지토리와 엔티티를 직접 쓰지 않아요.
+- `@RestController`는 `controller`, `@Service`는 `service`, 리포지토리 인터페이스는 `repository`, `@Entity`는 `entity` 패키지에 둬요.

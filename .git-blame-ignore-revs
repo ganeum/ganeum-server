@@ -1,0 +1,5 @@
+# git blame에서 건너뛸 커밋. 포맷만 바꾼 커밋을 적는다.
+# 로컬: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# style: palantir-java-format으로 전체 코드 포맷을 맞춘다
+c9d3f37d5d0c7cb24b2615273b63a693fd93716b

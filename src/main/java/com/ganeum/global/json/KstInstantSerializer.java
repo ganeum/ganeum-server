@@ -12,16 +12,15 @@ import tools.jackson.databind.ser.std.StdSerializer;
 @JacksonComponent
 public class KstInstantSerializer extends StdSerializer<Instant> {
 
-	private static final DateTimeFormatter FORMAT =
-			DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssXXX").withZone(ZoneId.of("Asia/Seoul"));
+    private static final DateTimeFormatter FORMAT =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssXXX").withZone(ZoneId.of("Asia/Seoul"));
 
-	public KstInstantSerializer() {
-		super(Instant.class);
-	}
+    public KstInstantSerializer() {
+        super(Instant.class);
+    }
 
-	@Override
-	public void serialize(Instant value, JsonGenerator gen, SerializationContext context) {
-		gen.writeString(FORMAT.format(value));
-	}
-
+    @Override
+    public void serialize(Instant value, JsonGenerator gen, SerializationContext context) {
+        gen.writeString(FORMAT.format(value));
+    }
 }

@@ -17,7 +17,7 @@ Docker가 켜져 있어야 해요. `bootRun`이 `compose.yaml`의 MySQL 8.4를 �
 
 ## 패키지
 
-`com.ganeum` 아래를 도메인별로 나눠요. 각 패키지가 맡는 일은 그 패키지의 `package-info.java`에 적어 뒀어요.
+`com.ganeum` 아래를 도메인별로 나눠요. 각 패키지가 맡는 일은 그 패키지의 `package-info.java`에 적어 뒀어요. 도메인에 속하지 않는 공통 코드는 `global`에 둬요.
 
 | 패키지 | 도메인 |
 | --- | --- |
@@ -30,3 +30,4 @@ Docker가 켜져 있어야 해요. `bootRun`이 `compose.yaml`의 MySQL 8.4를 �
 | `judgment` | 판정 규칙 |
 | `records` | 내 기록 |
 | `ganeumi` | 가느미 |
+| `global` | 공통: 응답 감싸기, 오류 응답, JSON 시각 형식 |

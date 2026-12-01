@@ -76,14 +76,9 @@ class ArchitectureTest {
             .and()
             .areInterfaces()
             .should()
-            .resideInAPackage("..repository..")
-            .allowEmptyShould(true);
+            .resideInAPackage("..repository..");
 
     @ArchTest
-    static final ArchRule entitiesLiveInEntityPackage = classes()
-            .that()
-            .areAnnotatedWith(Entity.class)
-            .should()
-            .resideInAPackage("..entity..")
-            .allowEmptyShould(true);
+    static final ArchRule entitiesLiveInEntityPackage =
+            classes().that().areAnnotatedWith(Entity.class).should().resideInAPackage("..entity..");
 }

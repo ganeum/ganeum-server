@@ -1,0 +1,28 @@
+-- 계정 (회원·비회원). Notion 「DB 테이블 설계」 account 표와 같다.
+CREATE TABLE `account` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '계정 id',
+  `kind` VARCHAR(10) NOT NULL COMMENT '종류',
+  `plan` VARCHAR(10) NOT NULL DEFAULT 'FREE' COMMENT '요금제',
+  `nickname` VARCHAR(12) NULL COMMENT '닉네임',
+  `provider` VARCHAR(10) NULL COMMENT '제공자',
+  `provider_subject` VARCHAR(255) NULL COMMENT '소셜 고유 id',
+  `email` VARCHAR(320) NULL COMMENT '소셜이 준 이메일',
+  `default_region` VARCHAR(10) NOT NULL DEFAULT 'NATIONAL' COMMENT '비교 기본값',
+  `default_channel` VARCHAR(10) NOT NULL DEFAULT 'OFFLINE' COMMENT '비교 기본값',
+  `default_period` VARCHAR(5) NOT NULL DEFAULT '3M' COMMENT '비교 기본값',
+  `guest_token_hash` BINARY(32) NULL COMMENT '비회원 토큰의 SHA-256',
+  `device_uuid` CHAR(36) NULL COMMENT '기기 UUID',
+  `guest_expires_at` DATETIME(3) NULL COMMENT '비회원 토큰 만료 시각',
+  `guest_turns_used` TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '비회원이 쓴 가느미 턴',
+  `terms_agreed_at` DATETIME(3) NULL COMMENT '이용약관 동의 시각',
+  `privacy_agreed_at` DATETIME(3) NULL COMMENT '개인정보 처리방침 동의 시각',
+  `created_at` DATETIME(3) NOT NULL COMMENT '만든 시각',
+  `joined_at` DATETIME(3) NULL COMMENT '가입 시각',
+  `updated_at` DATETIME(3) NOT NULL COMMENT '마지막으로 바꾼 시각',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_account_social` (`provider`, `provider_subject`),
+  UNIQUE KEY `uk_account_guest_token` (`guest_token_hash`),
+  CONSTRAINT `ck_account_1` CHECK (kind IN ('GUEST','MEMBER')),
+  CONSTRAINT `ck_account_2` CHECK (plan IN ('FREE','PREMIUM')),
+  CONSTRAINT `ck_account_3` CHECK (provider IS NULL OR provider IN ('KAKAO','GOOGLE','APPLE'))
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '계정 (회원·비회원)';

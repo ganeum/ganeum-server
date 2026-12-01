@@ -25,23 +25,28 @@ Docker가 켜져 있어야 해요. `bootRun`이 `compose.yaml`의 MySQL 8.4를 �
 
 ## 패키지
 
-`com.ganeum` 아래를 도메인별로 나눠요. 각 패키지가 맡는 일은 그 패키지의 `package-info.java`에 적어 뒀어요. 도메인에 속하지 않는 공통 코드는 `global`에 둬요.
+`com.ganeum` 바로 아래 패키지 하나가 Spring Modulith 모듈 하나예요. 각 모듈이 맡는 일은 그 패키지의 `package-info.java`에 적어 뒀어요.
 
-| 패키지 | 도메인 |
-| --- | --- |
-| `account` | 계정 |
-| `catalog` | 카탈로그 |
-| `search` | 검색 |
-| `source` | 가격 원본과 기준가 계산 |
-| `online` | 온라인 가격 |
-| `pricecheck` | 판정 흐름 |
-| `judgment` | 판정 규칙 |
-| `records` | 내 기록 |
-| `ganeumi` | 가느미 |
-| `global` | 공통: 응답 감싸기, 오류 응답, JSON 시각 형식 |
+| 모듈 | 도메인 | 안에 둔 하위 패키지 |
+| --- | --- | --- |
+| `account` | 계정 | |
+| `catalog` | 카탈로그 | `search`(글자 조각 검색) |
+| `source` | 가격 원본과 기준가 계산 | `online`(온라인 가격 배치) |
+| `pricecheck` | 판정 | `judgment`(판정 규칙) |
+| `records` | 내 기록 | |
+| `ganeumi` | 가느미 | |
+| `global` | 공유: 응답 감싸기, 오류 응답, JSON 시각 형식 | 모두 공개(OPEN) |
 
-도메인 패키지 안은 `controller` · `service` · `repository` · `entity` · `dto`로 나눠요. 아래 규칙은 `ArchitectureTest`(ArchUnit)가 `./gradlew build` 때 검사해요.
+### 모듈 사이 규칙 (`ModularityTest`, Spring Modulith)
 
-- `global`은 도메인 패키지를 참조하지 않아요.
+- 다른 모듈에는 모듈 최상위 패키지에 둔 것만 공개돼요(예: `com.ganeum.account.AccountApi`). `entity` · `repository` · `service` · `controller` 같은 하위 패키지는 그 모듈 안에서만 써요.
+- 모듈끼리 서로 참조하는 순환은 안 돼요.
+- `global`은 OPEN 모듈이라 하위 패키지까지 모두 공개돼요.
+
+### 모듈 안 규칙 (`ArchitectureTest`, ArchUnit)
+
+모듈 안은 `controller` · `service` · `repository` · `entity` · `dto`로 나눠요.
+
+- `global`은 도메인 모듈을 참조하지 않아요. Modulith는 상대 모듈이 공개한 것을 쓰는 참조는 막지 않아서 ArchUnit으로 따로 막아요.
 - 참조는 controller → service → repository 한 방향이에요. 컨트롤러는 리포지토리와 엔티티를 직접 쓰지 않아요.
 - `@RestController`는 `controller`, `@Service`는 `service`, 리포지토리 인터페이스는 `repository`, `@Entity`는 `entity` 패키지에 둬요.

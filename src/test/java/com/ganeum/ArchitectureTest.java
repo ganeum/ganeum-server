@@ -29,7 +29,6 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule layersGoOneWay = layeredArchitecture()
             .consideringOnlyDependenciesInLayers()
-            .withOptionalLayers(true)
             .layer("Controller")
             .definedBy("com.ganeum.*.controller..")
             .layer("Service")
@@ -50,24 +49,15 @@ class ArchitectureTest {
             .should()
             .dependOnClassesThat()
             .areAnnotatedWith(Entity.class)
-            .because("컨트롤러는 서비스와 DTO만 쓴다")
-            .allowEmptyShould(true);
+            .because("컨트롤러는 서비스와 DTO만 쓴다");
 
     @ArchTest
-    static final ArchRule controllersLiveInControllerPackage = classes()
-            .that()
-            .areAnnotatedWith(RestController.class)
-            .should()
-            .resideInAPackage("..controller..")
-            .allowEmptyShould(true);
+    static final ArchRule controllersLiveInControllerPackage =
+            classes().that().areAnnotatedWith(RestController.class).should().resideInAPackage("..controller..");
 
     @ArchTest
-    static final ArchRule servicesLiveInServicePackage = classes()
-            .that()
-            .areAnnotatedWith(Service.class)
-            .should()
-            .resideInAPackage("..service..")
-            .allowEmptyShould(true);
+    static final ArchRule servicesLiveInServicePackage =
+            classes().that().areAnnotatedWith(Service.class).should().resideInAPackage("..service..");
 
     @ArchTest
     static final ArchRule repositoriesLiveInRepositoryPackage = classes()

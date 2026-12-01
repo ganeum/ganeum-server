@@ -25,4 +25,6 @@
 
 ## 🔗 관련
 
-- Notion 카드:
+Closes #
+
+- Notion 학습 기록:

@@ -15,6 +15,10 @@ Docker가 켜져 있어야 해요. `bootRun`이 `compose.yaml`의 MySQL 8.4를 �
 
 로컬 DB에 직접 접속하려면 `127.0.0.1:13306`, DB·사용자·비밀번호는 `compose.yaml`에 있어요.
 
+### 카탈로그 넣기
+
+카탈로그(카테고리·품목·상품·별칭·원천 코드)의 원본은 서버 DB예요. DB를 새로 만들었을 때 한 번만, [ganeum-catalog](https://github.com/ganeum/ganeum-catalog)의 `scripts/export_sql.py`로 만든 SQL을 넣어요. 방법은 ganeum-catalog README의 「서버 DB에 카탈로그 넣기」에 있어요. 서버 코드에는 이 일을 하는 코드를 두지 않아요.
+
 ## 테스트
 
 - 서버 전체를 띄우는 테스트는 `IntegrationTestSupport`를 상속해요. `mockMvc`도 여기서 받아 써요. 모든 통합 테스트가 같은 설정을 쓰면 스프링 컨텍스트가 캐시되어 MySQL 컨테이너가 한 번만 떠요. 테스트 클래스에 `@MockitoBean`처럼 설정을 바꾸는 것을 더하면 컨텍스트와 컨테이너가 하나 더 생겨서 느려져요.

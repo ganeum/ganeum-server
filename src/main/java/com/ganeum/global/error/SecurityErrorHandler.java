@@ -11,8 +11,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
 /**
- * Spring Security 필터에서 막힌 요청은 DispatcherServlet 밖이라 @RestControllerAdvice가 잡지 못한다. 그래서 MVC의 예외
- * 처리기로 직접 넘겨서 GlobalExceptionHandler가 다른 오류와 같은 ProblemDetail로 응답하게 한다.
+ * Spring Security 필터에서 막힌 요청은 DispatcherServlet 밖이라 @RestControllerAdvice가 잡지 못한다
+ * 그래서 MVC의 예외 처리기로 직접 넘겨서 GlobalExceptionHandler가 다른 오류와 같은 ProblemDetail로 응답하게 한다
  */
 @Component
 public class SecurityErrorHandler implements AuthenticationEntryPoint, AccessDeniedHandler {

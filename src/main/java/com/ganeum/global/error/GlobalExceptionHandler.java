@@ -31,12 +31,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     // Spring Security 필터에서 막힌 요청. SecurityErrorHandler가 이 핸들러로 넘겨 준다.
     @ExceptionHandler(AuthenticationException.class)
-    ResponseEntity<Object> handleAuthentication(AuthenticationException ex, WebRequest request) {
+    ResponseEntity<Object> handleUnauthenticated(AuthenticationException ex, WebRequest request) {
         return handleApiException(new ApiException(ErrorCode.UNAUTHENTICATED), request);
     }
 
     @ExceptionHandler(AccessDeniedException.class)
-    ResponseEntity<Object> handleAccessDenied(AccessDeniedException ex, WebRequest request) {
+    ResponseEntity<Object> handleForbidden(AccessDeniedException ex, WebRequest request) {
         return handleApiException(new ApiException(ErrorCode.FORBIDDEN), request);
     }
 

@@ -29,7 +29,7 @@ public class GuestTokenAuthenticationFilter extends OncePerRequestFilter {
         String header = request.getHeader(HttpHeaders.AUTHORIZATION);
         if (header != null && header.startsWith(BEARER)) {
             guestTokenService
-                    .authenticate(header.substring(BEARER.length()))
+                    .findAccountByValidToken(header.substring(BEARER.length()))
                     .ifPresent(account -> SecurityContextHolder.getContext()
                             .setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
                                     account,

@@ -1,5 +1,7 @@
 package com.ganeum.account.service;
 
+import com.ganeum.account.AccountRole;
+import com.ganeum.account.LoginAccount;
 import com.ganeum.account.dto.GuestTokenResponse;
 import com.ganeum.account.entity.Account;
 import com.ganeum.account.repository.AccountRepository;
@@ -11,6 +13,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -34,20 +37,32 @@ public class GuestTokenService {
      * <p>
      * */
     @Transactional
-    public GuestTokenResponse issue(UUID deviceId) {
-        String token = newToken();
+    public GuestTokenResponse issueGuestToken(UUID deviceId) {
+        String token = generateToken();
         Instant expiresAt = clock.instant().plus(TOKEN_LIFETIME);
-        accountRepository.save(Account.createGuest(sha256(token), deviceId, expiresAt));
+        accountRepository.save(Account.createGuest(hashToken(token), deviceId, expiresAt));
         return new GuestTokenResponse(token, expiresAt);
     }
 
-    private String newToken() {
+    // 만료되지 않은 비회원 토큰이면 그 계정을 돌려준다. 토큰 원문은 해시로 찾는다.
+    @Transactional(readOnly = true)
+    public Optional<LoginAccount> findAccountByValidToken(String token) {
+        if (!token.startsWith(TOKEN_PREFIX)) {
+            return Optional.empty();
+        }
+        return accountRepository
+                .findByGuestTokenHash(hashToken(token))
+                .filter(account -> account.getGuestExpiresAt().isAfter(clock.instant()))
+                .map(account -> new LoginAccount(account.getId(), AccountRole.GUEST));
+    }
+
+    private String generateToken() {
         byte[] bytes = new byte[TOKEN_BYTES];
         secureRandom.nextBytes(bytes);
         return TOKEN_PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
-    static byte[] sha256(String token) {
+    private static byte[] hashToken(String token) {
         try {
             return MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8));
         } catch (NoSuchAlgorithmException e) {

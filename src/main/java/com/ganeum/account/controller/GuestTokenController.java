@@ -22,6 +22,6 @@ public class GuestTokenController {
     @PostMapping("/guest")
     @ResponseStatus(HttpStatus.CREATED)
     public GuestTokenResponse issueGuestToken(@Valid @RequestBody GuestTokenRequest request) {
-        return guestTokenService.issue(request.deviceId());
+        return guestTokenService.issueGuestToken(request.deviceId());
     }
 }

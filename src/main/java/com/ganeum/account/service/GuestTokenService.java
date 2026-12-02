@@ -1,5 +1,7 @@
 package com.ganeum.account.service;
 
+import com.ganeum.account.AccountRole;
+import com.ganeum.account.LoginAccount;
 import com.ganeum.account.dto.GuestTokenResponse;
 import com.ganeum.account.entity.Account;
 import com.ganeum.account.repository.AccountRepository;
@@ -11,6 +13,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -39,6 +42,18 @@ public class GuestTokenService {
         Instant expiresAt = clock.instant().plus(TOKEN_LIFETIME);
         accountRepository.save(Account.createGuest(sha256(token), deviceId, expiresAt));
         return new GuestTokenResponse(token, expiresAt);
+    }
+
+    // 만료되지 않은 비회원 토큰이면 그 계정을 돌려준다. 토큰 원문은 해시로 찾는다.
+    @Transactional(readOnly = true)
+    public Optional<LoginAccount> authenticate(String token) {
+        if (!token.startsWith(TOKEN_PREFIX)) {
+            return Optional.empty();
+        }
+        return accountRepository
+                .findByGuestTokenHash(sha256(token))
+                .filter(account -> account.getGuestExpiresAt().isAfter(clock.instant()))
+                .map(account -> new LoginAccount(account.getId(), AccountRole.GUEST));
     }
 
     private String newToken() {

@@ -19,9 +19,17 @@ Docker가 켜져 있어야 해요. `bootRun`이 `compose.yaml`의 MySQL 8.4를 �
 
 - 서버 전체를 띄우는 테스트는 `IntegrationTestSupport`를 상속해요. `mockMvc`도 여기서 받아 써요. 모든 통합 테스트가 같은 설정을 쓰면 스프링 컨텍스트가 캐시되어 MySQL 컨테이너가 한 번만 떠요. 테스트 클래스에 `@MockitoBean`처럼 설정을 바꾸는 것을 더하면 컨텍스트와 컨테이너가 하나 더 생겨서 느려져요.
 - 컨트롤러 하나만 볼 때는 `@WebMvcTest`를 써요. DB를 띄우지 않아서 빨라요.
-- **테스트 사이 데이터 정리:** 테스트마다 시작 전에 모든 테이블을 비워요(`flyway_schema_history` 제외). 첫 테이블이 생기는 M1-1에서 `IntegrationTestSupport`의 `@BeforeEach`로 넣어요.
+- **테스트 사이 데이터 정리:** 테스트마다 시작 전에 모든 테이블을 비워요(`flyway_schema_history` 제외). `IntegrationTestSupport`의 `@BeforeEach`가 해요.
   - `@Transactional` 롤백은 쓰지 않아요. 테스트가 트랜잭션 안에서 돌면 실제 요청에서는 나는 `LazyInitializationException`(`open-in-view: false`)이나 커밋 시점의 제약 위반을 테스트가 놓쳐요.
 - 실제 DB와 같은 MySQL 8.4로 테스트해요. H2는 MySQL과 SQL 문법·타입·제약이 달라서, H2에서 통과해도 MySQL에서 실패할 수 있어요.
+
+## 인증
+
+- 요청은 `Authorization: Bearer <토큰>` 헤더로 보내요. 비회원 토큰(`gst_…`)은 `POST /api/v1/auth/guest`로 받아요.
+- `/api/v1/auth/**`와 `/actuator/health`만 토큰 없이 부를 수 있어요. 나머지는 토큰이 없거나 틀리거나 만료되면 401 `ERR_UNAUTHENTICATED`예요.
+- 회원 전용 API(`/api/v1/users/**` 등)에 비회원 토큰을 보내면 403 `ERR_FORBIDDEN`이에요. 회원 전용 API를 만들면 `SecurityConfig`의 회원 전용 목록에 더해요.
+- 컨트롤러는 `@AuthenticationPrincipal LoginAccount account`로 지금 요청한 계정(id, GUEST·MEMBER)을 받아요.
+- 401·403은 Spring Security 필터에서 나서 `@RestControllerAdvice`가 바로 잡지 못해요. 그래서 `SecurityErrorHandler`가 예외를 MVC 예외 처리기(`HandlerExceptionResolver`)로 넘기고, `GlobalExceptionHandler`가 다른 오류와 같은 ProblemDetail로 응답해요.
 
 ## 패키지
 

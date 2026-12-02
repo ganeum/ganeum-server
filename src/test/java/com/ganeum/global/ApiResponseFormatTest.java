@@ -20,6 +20,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
@@ -35,6 +36,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 // 테스트 안의 클래스는 컴포넌트 스캔에서 빠져서 시험용 컨트롤러를 직접 등록한다.
 @WebMvcTest(controllers = ApiResponseFormatTest.SampleController.class)
+@AutoConfigureMockMvc(addFilters = false) // 응답 모양테스트라 Spring Security 필터는 끈다
 @Import(ApiResponseFormatTest.SampleController.class)
 class ApiResponseFormatTest {
 

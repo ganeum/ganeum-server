@@ -31,11 +31,7 @@ public class GuestTokenService {
     private final Clock clock;
     private final SecureRandom secureRandom = new SecureRandom();
 
-    /**
-     * deviceId로 전부 관리하는건 탈취가능성이 있기에
-     * 접속할때마다 새롭게 deviceId를 만듬
-     * <p>
-     * */
+    // deviceId로 기존 계정을 찾아 주면 deviceId만 알아도 남의 계정을 가져갈 수 있어서, 부를 때마다 새 비회원 계정을 만든다.
     @Transactional
     public GuestTokenResponse issueGuestToken(UUID deviceId) {
         String token = generateToken();
@@ -44,7 +40,6 @@ public class GuestTokenService {
         return new GuestTokenResponse(token, expiresAt);
     }
 
-    // 만료되지 않은 비회원 토큰이면 그 계정을 돌려준다. 토큰 원문은 해시로 찾는다.
     @Transactional(readOnly = true)
     public Optional<LoginAccount> findAccountByValidToken(String token) {
         if (!token.startsWith(TOKEN_PREFIX)) {
@@ -57,16 +52,16 @@ public class GuestTokenService {
     }
 
     private String generateToken() {
-        byte[] bytes = new byte[TOKEN_BYTES];
-        secureRandom.nextBytes(bytes);
-        return TOKEN_PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        byte[] randomBytes = new byte[TOKEN_BYTES];
+        secureRandom.nextBytes(randomBytes);
+        return TOKEN_PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes);
     }
 
     private static byte[] hashToken(String token) {
         try {
             return MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException(exception);
         }
     }
 }

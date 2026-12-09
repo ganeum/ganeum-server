@@ -60,13 +60,21 @@ class CategoryApiTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.code").value("ERR_UNAUTHENTICATED"));
     }
 
+    @Test
+    void catalogNotLoadedIsServiceUnavailable() throws Exception {
+        mockMvc.perform(get("/api/v1/categories").header(HttpHeaders.AUTHORIZATION, "Bearer " + issueGuestToken()))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(header().doesNotExist("X-Catalog-Version"))
+                .andExpect(jsonPath("$.code").value("ERR_DATA_UNAVAILABLE"));
+    }
+
     private String issueGuestToken() throws Exception {
-        String body = mockMvc.perform(post("/api/v1/auth/guest")
+        String responseBody = mockMvc.perform(post("/api/v1/auth/guest")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"deviceId\": \"" + UUID.randomUUID() + "\"}"))
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
-        return JsonPath.read(body, "$.data.guestToken");
+        return JsonPath.read(responseBody, "$.data.guestToken");
     }
 }

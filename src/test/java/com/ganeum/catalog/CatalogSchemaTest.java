@@ -7,7 +7,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
-// 카탈로그 엔티티는 다음 카드에서 만들어서, V2__catalog.sql이 정한 규칙을 SQL로 확인한다.
 class CatalogSchemaTest extends IntegrationTestSupport {
 
     @Autowired

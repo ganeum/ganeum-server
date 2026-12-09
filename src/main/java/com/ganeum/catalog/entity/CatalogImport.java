@@ -10,7 +10,6 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/** 카탈로그를 넣거나 고칠 때마다 남는 기록. 가장 최근 version이 X-Catalog-Version이다. */
 @Entity
 @Table(name = "catalog_import")
 @Getter

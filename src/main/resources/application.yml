@@ -5,11 +5,10 @@ spring:
     # 아이디·비밀번호 로그인을 쓰지 않아서 Boot가 만드는 임시 사용자(generated password)를 끈다.
     exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
   jpa:
-    # OSIV 기능 끄기
     open-in-view: false
     hibernate:
-      # 스키마는 Flyway가 관리하고 Hibernate는 엔티티와 테이블이 맞는지만 확인
+      # 스키마는 Flyway가 관리한다. Hibernate는 엔티티와 테이블이 맞는지만 확인한다.
       ddl-auto: validate
     properties:
-      # 시각은 DATETIME(3) UTC로 저장
+      # 시각은 UTC로 저장한다.
       hibernate.jdbc.time_zone: UTC

@@ -1,13 +1,13 @@
 package com.ganeum.catalog.repository;
 
 import com.ganeum.catalog.entity.Category;
+import com.ganeum.catalog.repository.projection.CategoryItemCount;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
 public interface CategoryRepository extends JpaRepository<Category, Long> {
 
-    // 사용 중인 카테고리를 칩 순서대로, 사용 중인 품목 수와 함께 읽는다. 품목 수는 요청마다 센다.
     @Query(value = """
             select c.id as id, c.name as name, c.chip_order as chipOrder, count(i.id) as itemCount
             from category c

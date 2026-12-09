@@ -21,11 +21,24 @@ Docker가 켜져 있어야 해요. `bootRun`이 `compose.yaml`의 MySQL 8.4를 �
 
 ## 테스트
 
-- 서버 전체를 띄우는 테스트는 `IntegrationTestSupport`를 상속해요. `mockMvc`도 여기서 받아 써요. 모든 통합 테스트가 같은 설정을 쓰면 스프링 컨텍스트가 캐시되어 MySQL 컨테이너가 한 번만 떠요. 테스트 클래스에 `@MockitoBean`처럼 설정을 바꾸는 것을 더하면 컨텍스트와 컨테이너가 하나 더 생겨서 느려져요.
+- 서버 전체를 띄우는 테스트는 `IntegrationTestSupport`를 상속해요. `mockMvc`와 `dslContext`도 여기서 받아 써요. 모든 통합 테스트가 같은 설정을 쓰면 스프링 컨텍스트가 캐시되어 MySQL 컨테이너가 한 번만 떠요. 테스트 클래스에 `@MockitoBean`처럼 설정을 바꾸는 것을 더하면 컨텍스트와 컨테이너가 하나 더 생겨서 느려져요.
 - 컨트롤러 하나만 볼 때는 `@WebMvcTest`를 써요. DB를 띄우지 않아서 빨라요.
-- **테스트 사이 데이터 정리:** 테스트마다 시작 전에 모든 테이블을 비워요(`flyway_schema_history` 제외). `IntegrationTestSupport`의 `@BeforeEach`가 해요.
+- **테스트 데이터:** 문자열 SQL을 쓰지 않아요. 엔티티가 없는 테이블(카탈로그 등)은 jOOQ(`dslContext.insertInto(ITEM, …)`)로, 엔티티가 있으면 JPA 리포지토리로 넣어요. 칼럼 이름이나 타입이 틀리면 컴파일에서 잡혀요.
+- **테스트 사이 데이터 정리:** 테스트마다 시작 전에 jOOQ 생성 코드에 있는 모든 테이블을 비워요(`flyway_schema_history`는 생성 코드에 없어요). `IntegrationTestSupport`의 `@BeforeEach`가 해요.
   - `@Transactional` 롤백은 쓰지 않아요. 테스트가 트랜잭션 안에서 돌면 실제 요청에서는 나는 `LazyInitializationException`(`open-in-view: false`)이나 커밋 시점의 제약 위반을 테스트가 놓쳐요.
 - 실제 DB와 같은 MySQL 8.4로 테스트해요. H2는 MySQL과 SQL 문법·타입·제약이 달라서, H2에서 통과해도 MySQL에서 실패할 수 있어요.
+
+## DB 접근
+
+스키마는 Flyway(`src/main/resources/db/migration`)가 관리해요. 읽기와 쓰기는 도구를 나눠요(12-09 결정).
+
+| 하는 일 | 도구 | 둘 곳 |
+| --- | --- | --- |
+| API 응답용 조회(목록·상세·집계·검색) | jOOQ | `repository/query/XxxQueryRepository`, 응답 DTO로 바로 받아요 |
+| 엔티티를 읽어 고치고 저장하기, 그 전의 `findById` 같은 단순 조회 | JPA | `repository/command/XxxRepository`(Spring Data) |
+
+- **jOOQ 코드 생성:** `./gradlew build`가 `generateJooqClasses`를 먼저 돌려요. MySQL 8.4 컨테이너에 Flyway 마이그레이션을 적용하고, 그 스키마로 `build/generated-jooq`의 `com.ganeum.global.jooq`(테이블·칼럼 클래스)를 만들어요. 마이그레이션 파일이 바뀌지 않으면 다시 만들지 않아요. Docker가 필요해요.
+- **같은 트랜잭션:** jOOQ와 JPA는 같은 커넥션과 트랜잭션을 써요. 다만 JPA가 아직 DB에 보내지 않은 변경(저장 지연)은 jOOQ에 보이지 않아요. 같은 트랜잭션에서 JPA로 바꾼 뒤 jOOQ로 읽어야 하면 먼저 `entityManager.flush()`를 불러요(`JpaJooqTransactionTest`).
 
 ## 인증
 
@@ -47,7 +60,7 @@ Docker가 켜져 있어야 해요. `bootRun`이 `compose.yaml`의 MySQL 8.4를 �
 | `pricecheck` | 판정 | `judgment`(판정 규칙) |
 | `records` | 내 기록 | |
 | `ganeumi` | 가느미 | |
-| `global` | 공유: 응답 감싸기, 오류 응답, JSON 시각 형식 | 모두 공개(OPEN) |
+| `global` | 공유: 응답 감싸기, 오류 응답, JSON 시각 형식, 페이지 cursor, jOOQ 생성 코드 | 모두 공개(OPEN) |
 
 ### 모듈 사이 규칙 (`ModularityTest`, Spring Modulith)
 
@@ -61,5 +74,5 @@ Docker가 켜져 있어야 해요. `bootRun`이 `compose.yaml`의 MySQL 8.4를 �
 
 - `global`은 도메인 모듈을 참조하지 않아요. Modulith는 상대 모듈이 공개한 것을 쓰는 참조는 막지 않아서 ArchUnit으로 따로 막아요.
 - 참조는 controller → service → repository 한 방향이에요. 컨트롤러는 리포지토리와 엔티티를 직접 쓰지 않아요.
-- `@RestController`는 `controller`, `@Service`는 `service`, 리포지토리 인터페이스는 `repository`, `@Entity`는 `entity` 패키지에 둬요.
-- 쿼리 결과를 받는 프로젝션 record는 `repository/projection`에 둬요(예: `CategoryItemCount`). API 응답 DTO(`dto`)와 구분하려는 거예요.
+- `@RestController`는 `controller`, `@Service`는 `service`, `@Entity`는 `entity` 패키지에 둬요.
+- JPA 리포지토리 인터페이스는 `repository/command`에 두고, `DSLContext`(jOOQ)는 `repository/query`의 클래스만 써요.

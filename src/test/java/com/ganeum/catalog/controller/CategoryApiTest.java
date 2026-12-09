@@ -1,5 +1,8 @@
 package com.ganeum.catalog.controller;
 
+import static com.ganeum.global.jooq.Tables.CATALOG_IMPORT;
+import static com.ganeum.global.jooq.Tables.CATEGORY;
+import static com.ganeum.global.jooq.Tables.ITEM;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -8,38 +11,55 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.ganeum.IntegrationTestSupport;
 import com.jayway.jsonpath.JsonPath;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.simple.JdbcClient;
 
 class CategoryApiTest extends IntegrationTestSupport {
-
-    @Autowired
-    JdbcClient jdbcClient;
 
     @Test
     void returnsActiveCategoriesInChipOrderWithActiveItemCount() throws Exception {
         // 칩 순서를 id와 다르게 두고, 사용 중지한 카테고리·품목을 하나씩 섞는다.
-        jdbcClient.sql("""
-                        insert into category (id, name, chip_order, judge_source, retired) values
-                          (1, '채소', 2, 'KAMIS', false),
-                          (6, '가공식품', 1, 'CHAMGAGYEOK', false),
-                          (9, '옛 카테고리', 3, 'KAMIS', true)
-                        """).update();
-        jdbcClient.sql("""
-                        insert into item (id, category_id, source_name, display_name, judge_source, compare_amount,
-                          compare_unit, compare_label, retired) values
-                          (1, 1, '배추', '배추', 'KAMIS', 1, 'EA', '1포기', false),
-                          (2, 1, '무', '무', 'KAMIS', 1, 'EA', '1개', false),
-                          (3, 1, '옛 품목', '옛 품목', 'KAMIS', 1, 'EA', '1개', true)
-                        """).update();
-        jdbcClient
-                .sql("insert into catalog_import (version, item_count, product_count, imported_at)"
-                        + " values ('8e47df3', 2, 0, now(3))")
-                .update();
+        dslContext
+                .insertInto(
+                        CATEGORY,
+                        CATEGORY.ID,
+                        CATEGORY.NAME,
+                        CATEGORY.CHIP_ORDER,
+                        CATEGORY.JUDGE_SOURCE,
+                        CATEGORY.RETIRED)
+                .values(1L, "채소", 2, "KAMIS", false)
+                .values(6L, "가공식품", 1, "CHAMGAGYEOK", false)
+                .values(9L, "옛 카테고리", 3, "KAMIS", true)
+                .execute();
+        dslContext
+                .insertInto(
+                        ITEM,
+                        ITEM.ID,
+                        ITEM.CATEGORY_ID,
+                        ITEM.SOURCE_NAME,
+                        ITEM.DISPLAY_NAME,
+                        ITEM.JUDGE_SOURCE,
+                        ITEM.COMPARE_AMOUNT,
+                        ITEM.COMPARE_UNIT,
+                        ITEM.COMPARE_LABEL,
+                        ITEM.RETIRED)
+                .values(1L, 1L, "배추", "배추", "KAMIS", BigDecimal.ONE, "EA", "1포기", false)
+                .values(2L, 1L, "무", "무", "KAMIS", BigDecimal.ONE, "EA", "1개", false)
+                .values(3L, 1L, "옛 품목", "옛 품목", "KAMIS", BigDecimal.ONE, "EA", "1개", true)
+                .execute();
+        dslContext
+                .insertInto(
+                        CATALOG_IMPORT,
+                        CATALOG_IMPORT.VERSION,
+                        CATALOG_IMPORT.ITEM_COUNT,
+                        CATALOG_IMPORT.PRODUCT_COUNT,
+                        CATALOG_IMPORT.IMPORTED_AT)
+                .values("8e47df3", 2, 0, LocalDateTime.of(2026, 12, 1, 0, 0))
+                .execute();
 
         mockMvc.perform(get("/api/v1/categories").header(HttpHeaders.AUTHORIZATION, "Bearer " + issueGuestToken()))
                 .andExpect(status().isOk())

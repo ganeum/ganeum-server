@@ -11,6 +11,7 @@ import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
 import jakarta.persistence.Entity;
+import org.jooq.DSLContext;
 import org.springframework.data.repository.Repository;
 import org.springframework.stereotype.Service;
 import org.springframework.web.bind.annotation.RestController;
@@ -60,13 +61,21 @@ class ArchitectureTest {
             classes().that().areAnnotatedWith(Service.class).should().resideInAPackage("..service..");
 
     @ArchTest
-    static final ArchRule repositoriesLiveInRepositoryPackage = classes()
+    static final ArchRule jpaRepositoriesLiveInCommandPackage = classes()
             .that()
             .areAssignableTo(Repository.class)
             .and()
             .areInterfaces()
             .should()
-            .resideInAPackage("..repository..");
+            .resideInAPackage("..repository.command..");
+
+    @ArchTest
+    static final ArchRule onlyQueryRepositoriesUseJooq = noClasses()
+            .that()
+            .resideOutsideOfPackages("..repository.query..", "com.ganeum.global.jooq..")
+            .should()
+            .dependOnClassesThat()
+            .areAssignableTo(DSLContext.class);
 
     @ArchTest
     static final ArchRule entitiesLiveInEntityPackage =

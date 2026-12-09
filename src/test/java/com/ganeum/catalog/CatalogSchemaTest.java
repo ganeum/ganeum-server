@@ -1,32 +1,44 @@
 package com.ganeum.catalog;
 
+import static com.ganeum.global.jooq.Tables.PRODUCT;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ganeum.IntegrationTestSupport;
+import java.time.LocalDateTime;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.core.simple.JdbcClient;
 
 class CatalogSchemaTest extends IntegrationTestSupport {
 
-    @Autowired
-    JdbcClient jdbcClient;
+    private static final LocalDateTime CREATED_AT = LocalDateTime.of(2026, 12, 1, 0, 0);
 
     @Test
     void catalogProductKeepsItsNumberAndOnlineProductStartsAtOneMillion() {
-        jdbcClient
-                .sql("insert into product (id, item_id, origin, source_key, name, clean_name, spec_label, created_at)"
-                        + " values (1395, 94, 'CATALOG', '참가격:1395', '콩나물(380g)', '콩나물', '380g', now(3))")
-                .update();
-        jdbcClient
-                .sql("insert into product (item_id, origin, name, clean_name, spec_label, created_at)"
-                        + " values (94, 'ONLINE', '콩나물 300g', '콩나물', '300g', now(3))")
-                .update();
+        dslContext
+                .insertInto(PRODUCT)
+                .set(PRODUCT.ID, 1395L)
+                .set(PRODUCT.ITEM_ID, 94L)
+                .set(PRODUCT.ORIGIN, "CATALOG")
+                .set(PRODUCT.SOURCE_KEY, "참가격:1395")
+                .set(PRODUCT.NAME, "콩나물(380g)")
+                .set(PRODUCT.CLEAN_NAME, "콩나물")
+                .set(PRODUCT.SPEC_LABEL, "380g")
+                .set(PRODUCT.CREATED_AT, CREATED_AT)
+                .execute();
+        dslContext
+                .insertInto(PRODUCT)
+                .set(PRODUCT.ITEM_ID, 94L)
+                .set(PRODUCT.ORIGIN, "ONLINE")
+                .set(PRODUCT.NAME, "콩나물 300g")
+                .set(PRODUCT.CLEAN_NAME, "콩나물")
+                .set(PRODUCT.SPEC_LABEL, "300g")
+                .set(PRODUCT.CREATED_AT, CREATED_AT)
+                .execute();
 
-        Long onlineId = jdbcClient
-                .sql("select id from product where origin = 'ONLINE'")
-                .query(Long.class)
-                .single();
+        Long onlineId = dslContext
+                .select(PRODUCT.ID)
+                .from(PRODUCT)
+                .where(PRODUCT.ORIGIN.eq("ONLINE"))
+                .fetchSingle(PRODUCT.ID);
         assertThat(onlineId).isGreaterThanOrEqualTo(1_000_000L);
     }
 }

@@ -1,7 +1,11 @@
-package com.ganeum.catalog.search;
+package com.ganeum.catalog.service;
 
+import com.ganeum.catalog.dto.SearchResponse;
 import com.ganeum.catalog.repository.query.CatalogImportQueryRepository;
 import com.ganeum.catalog.repository.query.CatalogSearchQueryRepository;
+import com.ganeum.catalog.search.SearchIndexSnapshot;
+import com.ganeum.catalog.search.SearchableItem;
+import com.ganeum.catalog.search.SearchableProduct;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
@@ -11,20 +15,29 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 @Slf4j
-@Component
+@Service
 @RequiredArgsConstructor
-public class CatalogSearchIndex {
+public class CatalogSearchService {
 
     private final CatalogSearchQueryRepository catalogSearchQueryRepository;
     private final CatalogImportQueryRepository catalogImportQueryRepository;
-    private final AtomicReference<IndexSnapshot> currentSnapshot =
-            new AtomicReference<>(IndexSnapshot.build(null, List.of(), List.of()));
+    private final AtomicReference<SearchIndexSnapshot> currentSnapshot =
+            new AtomicReference<>(SearchIndexSnapshot.build(null, List.of(), List.of()));
+
+    public SearchResponse search(String query, Long categoryId, int limit) {
+        SearchIndexSnapshot snapshot = retainCurrentSnapshot();
+        try {
+            return new SearchResponse(snapshot.search(query, categoryId, limit));
+        } finally {
+            snapshot.release();
+        }
+    }
 
     @EventListener(ApplicationReadyEvent.class)
-    public void buildOnStartup() {
+    public void rebuildOnStartup() {
         rebuild();
     }
 
@@ -42,7 +55,7 @@ public class CatalogSearchIndex {
         List<SearchableItem> items = catalogSearchQueryRepository.findActiveItems();
         List<SearchableProduct> products = catalogSearchQueryRepository.findActiveProducts();
         currentSnapshot
-                .getAndSet(IndexSnapshot.build(catalogVersion, items, products))
+                .getAndSet(SearchIndexSnapshot.build(catalogVersion, items, products))
                 .release();
         log.info(
                 "검색 인덱스를 만들었다: 카탈로그 {}, 품목 {}개, 상품 {}개, {}ms",
@@ -52,19 +65,10 @@ public class CatalogSearchIndex {
                 TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt));
     }
 
-    public List<SearchResult> search(String query, Long categoryId, int limit) {
-        IndexSnapshot snapshot = retainCurrentSnapshot();
-        try {
-            return snapshot.search(query, categoryId, limit);
-        } finally {
-            snapshot.release();
-        }
-    }
-
     // 교체된 스냅숏은 진행 중인 검색이 모두 놓을 때 닫힌다.
-    private IndexSnapshot retainCurrentSnapshot() {
+    private SearchIndexSnapshot retainCurrentSnapshot() {
         while (true) {
-            IndexSnapshot snapshot = currentSnapshot.get();
+            SearchIndexSnapshot snapshot = currentSnapshot.get();
             if (snapshot.tryRetain()) {
                 return snapshot;
             }

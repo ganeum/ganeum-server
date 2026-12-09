@@ -42,9 +42,10 @@ Docker가 켜져 있어야 해요. `bootRun`이 `compose.yaml`의 MySQL 8.4를 �
 
 ## 카탈로그 검색
 
-- 품목, 별칭, 상품명을 Lucene 인덱스로 서버 메모리에 둬요(`catalog/search/CatalogSearchIndex`). 원본은 DB예요.
+- 품목, 별칭, 상품명을 Lucene 인덱스로 서버 메모리에 둬요. 검색과 인덱스 교체는 `catalog/service/CatalogSearchService`, Lucene 인덱스 한 벌과 검색 로직은 `catalog/search/SearchIndexSnapshot`이에요. 원본은 DB예요.
 - 서버가 뜰 때 만들고, 1분마다 최신 카탈로그 버전(`catalog_import`)이 바뀌었는지 보고 다시 만들어요. 서버가 여러 대여도 각자 DB에서 만들어서 1분 안에 같아져요.
 - 이름에서 공백과 기호를 뺀 뒤 두 글자 조각과 한 글자 조각으로 나눠 찾고(BM25), 이름이나 별칭이 검색어와 똑같으면 앞에 둬요. 결과 모양은 Notion 「일반 검색(CAT-03)」의 items예요.
+- **API:** `GET /api/v1/search`(CAT-03)가 `CatalogSearchService`를 불러요. 가느미의 `search_catalog` 도구도 같은 결과를 써요.
 - **평가:** `CatalogSearchEvaluationTest`가 실제 카탈로그(`src/test/resources/catalog-8e47df3`)에서 평가 세트(`search/eval-set.tsv`)로 상위 20개 재현율과 1위 비율을 재요. 기준 아래로 내려가면 실패해요. 검색을 고치면 이 숫자부터 봐요.
 
 ## 인증

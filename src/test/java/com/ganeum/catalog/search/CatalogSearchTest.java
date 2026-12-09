@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ganeum.IntegrationTestSupport;
 import com.ganeum.catalog.CatalogFixture;
+import com.ganeum.catalog.service.CatalogSearchService;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -12,17 +13,17 @@ import org.springframework.beans.factory.annotation.Autowired;
 class CatalogSearchTest extends IntegrationTestSupport {
 
     @Autowired
-    CatalogSearchIndex catalogSearchIndex;
+    CatalogSearchService catalogSearchService;
 
     @BeforeEach
     void loadCatalog() {
         CatalogFixture.load(dslContext);
-        catalogSearchIndex.rebuild();
+        catalogSearchService.rebuild();
     }
 
     @Test
     void itemNameFindsTheItemFirst() {
-        SearchResult first = catalogSearchIndex.search("라면", null, 20).getFirst();
+        SearchResult first = search("라면", null).getFirst();
 
         assertThat(first.type()).isEqualTo(SearchResultType.ITEM);
         assertThat(first.item().id()).isEqualTo(115);
@@ -32,7 +33,7 @@ class CatalogSearchTest extends IntegrationTestSupport {
 
     @Test
     void aliasFindsTheItemItBelongsTo() {
-        SearchResult first = catalogSearchIndex.search("달걀", null, 20).getFirst();
+        SearchResult first = search("달걀", null).getFirst();
 
         assertThat(first.item().id()).isEqualTo(50);
         assertThat(first.match()).isEqualTo(MatchType.ALIAS);
@@ -41,7 +42,7 @@ class CatalogSearchTest extends IntegrationTestSupport {
 
     @Test
     void retiredItemIsNotFoundButTheItemOwningItsNameAsAliasIs() {
-        List<SearchResult> results = catalogSearchIndex.search("삼겹살", null, 20);
+        List<SearchResult> results = search("삼겹살", null);
 
         assertThat(results).extracting(result -> result.item().id()).doesNotContain(51L);
         assertThat(results.getFirst().item().id()).isEqualTo(235);
@@ -49,7 +50,7 @@ class CatalogSearchTest extends IntegrationTestSupport {
 
     @Test
     void productNameFindsTheProductFirst() {
-        SearchResult first = catalogSearchIndex.search("신라면", null, 20).getFirst();
+        SearchResult first = search("신라면", null).getFirst();
 
         assertThat(first.type()).isEqualTo(SearchResultType.PRODUCT);
         assertThat(first.product().id()).isEqualTo(79);
@@ -59,9 +60,9 @@ class CatalogSearchTest extends IntegrationTestSupport {
 
     @Test
     void spacingInTheQueryDoesNotMatter() {
-        List<SearchResult> spaced = catalogSearchIndex.search("서울 우유", null, 20);
+        List<SearchResult> spaced = search("서울 우유", null);
 
-        assertThat(spaced).isEqualTo(catalogSearchIndex.search("서울우유", null, 20));
+        assertThat(spaced).isEqualTo(search("서울우유", null));
         assertThat(spaced)
                 .filteredOn(result -> result.match() == MatchType.EXACT)
                 .extracting(result -> result.product().id())
@@ -70,14 +71,14 @@ class CatalogSearchTest extends IntegrationTestSupport {
 
     @Test
     void categoryFilterKeepsOnlyThatCategory() {
-        List<SearchResult> results = catalogSearchIndex.search("라면", 1L, 20);
+        List<SearchResult> results = search("라면", 1L);
 
         assertThat(results).extracting(result -> result.item().id()).doesNotContain(115L);
     }
 
     @Test
     void scoresAreRelativeToTheTopResultAndDescending() {
-        List<SearchResult> results = catalogSearchIndex.search("우유", null, 20);
+        List<SearchResult> results = search("우유", null);
 
         assertThat(results.getFirst().score()).isEqualTo(1.0);
         assertThat(results)
@@ -88,6 +89,10 @@ class CatalogSearchTest extends IntegrationTestSupport {
 
     @Test
     void queryWithoutLettersFindsNothing() {
-        assertThat(catalogSearchIndex.search(" (!) ", null, 20)).isEmpty();
+        assertThat(search(" (!) ", null)).isEmpty();
+    }
+
+    private List<SearchResult> search(String query, Long categoryId) {
+        return catalogSearchService.search(query, categoryId, 20).items();
     }
 }

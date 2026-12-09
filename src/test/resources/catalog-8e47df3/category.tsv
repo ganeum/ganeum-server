@@ -1,0 +1,10 @@
+id	name	chip_order	judge_source	retired
+1	채소	1	KAMIS	0
+2	과일	2	KAMIS	0
+3	축산	3	KAMIS	0
+4	수산	4	KAMIS	0
+5	곡물	5	KAMIS	0
+6	가공식품	6	CHAMGAGYEOK	0
+7	음료·주류	7	CHAMGAGYEOK	0
+8	과자·빙과	8	CHAMGAGYEOK	0
+9	생활용품	9	CHAMGAGYEOK	0

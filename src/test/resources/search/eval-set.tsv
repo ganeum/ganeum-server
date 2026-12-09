@@ -1,0 +1,49 @@
+group	query	targets
+품목 이름	배추	ITEM:1
+품목 이름	우유	ITEM:141
+품목 이름	계란	ITEM:50
+품목 이름	라면	ITEM:115
+품목 이름	두부	ITEM:111
+품목 이름	콩나물	ITEM:94
+품목 이름	사과	ITEM:34
+품목 이름	고등어	ITEM:58
+품목 이름	화장지	ITEM:232
+품목 이름	맥주	ITEM:166
+별칭	달걀	ITEM:50
+별칭	햇반	ITEM:147|PRODUCT:230|PRODUCT:231|PRODUCT:232
+별칭	삼겹살	ITEM:235
+별칭	휴지	ITEM:232
+별칭	설거지세제	ITEM:224
+별칭	와사비	ITEM:97
+별칭	오리고기	ITEM:162
+별칭	다시다	ITEM:161
+별칭	방토	ITEM:17
+별칭	키친타올	ITEM:229
+띄어쓰기	서울 우유	PRODUCT:204|PRODUCT:205
+띄어쓰기	진라면매운맛	PRODUCT:83
+띄어쓰기	계란30구	PRODUCT:586|PRODUCT:587
+띄어쓰기	신 라면	PRODUCT:79
+띄어쓰기	냉동 만두	ITEM:106
+띄어쓰기	컵 라면	ITEM:154
+상품명 일부	신라면	PRODUCT:79
+상품명 일부	진라면	PRODUCT:83|PRODUCT:84
+상품명 일부	서울우유	PRODUCT:204|PRODUCT:205
+상품명 일부	맥심	PRODUCT:337|PRODUCT:338|PRODUCT:339|PRODUCT:340
+상품명 일부	카스	PRODUCT:294|PRODUCT:295
+상품명 일부	코카콜라	PRODUCT:345
+상품명 일부	크리넥스	PRODUCT:526|PRODUCT:527|PRODUCT:528|PRODUCT:529
+상품명 일부	행복한콩	PRODUCT:66|PRODUCT:67
+상품명 일부	순창 고추장	PRODUCT:12|PRODUCT:13
+상품명 일부	오뚜기밥	PRODUCT:227|PRODUCT:228|PRODUCT:229
+규격 포함	신라면 5개	PRODUCT:79
+규격 포함	우유 1L	PRODUCT:204|PRODUCT:205
+규격 포함	햇반 6개	PRODUCT:232
+규격 포함	계란 30구	PRODUCT:586|PRODUCT:587
+규격 포함	콜라 1.8	PRODUCT:345|PRODUCT:346
+규격 포함	화장지 30롤	PRODUCT:522|PRODUCT:523|PRODUCT:524|PRODUCT:525|PRODUCT:526|PRODUCT:527|PRODUCT:528|PRODUCT:529
+오타·변형	신라멘	PRODUCT:79
+오타·변형	요구르드	ITEM:113|ITEM:117
+오타·변형	샤인 머스캣	ITEM:234
+오타·변형	계랸	ITEM:50
+오타·변형	삼겹쌀	ITEM:235
+오타·변형	맥심모카골드	PRODUCT:337|PRODUCT:338

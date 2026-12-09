@@ -40,6 +40,13 @@ Docker가 켜져 있어야 해요. `bootRun`이 `compose.yaml`의 MySQL 8.4를 �
 - **jOOQ 코드 생성:** `./gradlew build`가 `generateJooqClasses`를 먼저 돌려요. MySQL 8.4 컨테이너에 Flyway 마이그레이션을 적용하고, 그 스키마로 `build/generated-jooq`의 `com.ganeum.global.jooq`(테이블·칼럼 클래스)를 만들어요. 마이그레이션 파일이 바뀌지 않으면 다시 만들지 않아요. Docker가 필요해요.
 - **같은 트랜잭션:** jOOQ와 JPA는 같은 커넥션과 트랜잭션을 써요. 다만 JPA가 아직 DB에 보내지 않은 변경(저장 지연)은 jOOQ에 보이지 않아요. 같은 트랜잭션에서 JPA로 바꾼 뒤 jOOQ로 읽어야 하면 먼저 `entityManager.flush()`를 불러요(`JpaJooqTransactionTest`).
 
+## 카탈로그 검색
+
+- 품목·별칭·상품명을 Lucene 인덱스로 서버 메모리에 둬요(`catalog/search/CatalogSearchIndex`). 원본은 DB예요.
+- 서버가 뜰 때 만들고, 1분마다 최신 카탈로그 버전(`catalog_import`)이 바뀌었는지 보고 다시 만들어요. 서버가 여러 대여도 각자 DB에서 만들어서 1분 안에 같아져요.
+- 이름을 공백·기호를 뺀 두 글자 조각과 한 글자 조각으로 나눠 찾고(BM25), 이름이나 별칭이 검색어와 똑같으면 앞에 둬요. 결과 모양은 Notion 「일반 검색(CAT-03)」의 items예요.
+- **평가:** `CatalogSearchEvaluationTest`가 실제 카탈로그(`src/test/resources/catalog-8e47df3`)에서 평가 세트(`search/eval-set.tsv`)로 상위 20개 재현율과 1위 비율을 재요. 기준 아래로 내려가면 실패해요. 검색을 고치면 이 숫자부터 봐요.
+
 ## 인증
 
 - 요청은 `Authorization: Bearer <토큰>` 헤더로 보내요. 비회원 토큰(`gst_…`)은 `POST /api/v1/auth/guest`로 받아요.

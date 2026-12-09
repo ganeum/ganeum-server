@@ -34,7 +34,7 @@ import org.apache.lucene.search.TermQuery;
 import org.apache.lucene.store.ByteBuffersDirectory;
 import org.apache.lucene.store.Directory;
 
-final class IndexSnapshot {
+public final class SearchIndexSnapshot {
 
     private static final String TYPE = "type";
     private static final String ID = "id";
@@ -61,7 +61,7 @@ final class IndexSnapshot {
     private final Map<Long, SearchableItem> itemsById;
     private final Map<Long, SearchableProduct> productsById;
 
-    private IndexSnapshot(
+    private SearchIndexSnapshot(
             String catalogVersion,
             DirectoryReader reader,
             Map<Long, SearchableItem> itemsById,
@@ -73,7 +73,8 @@ final class IndexSnapshot {
         this.productsById = productsById;
     }
 
-    static IndexSnapshot build(String catalogVersion, List<SearchableItem> items, List<SearchableProduct> products) {
+    public static SearchIndexSnapshot build(
+            String catalogVersion, List<SearchableItem> items, List<SearchableProduct> products) {
         Map<Long, SearchableItem> itemsById =
                 items.stream().collect(Collectors.toMap(SearchableItem::id, Function.identity()));
         Map<Long, SearchableProduct> productsById = products.stream()
@@ -92,21 +93,21 @@ final class IndexSnapshot {
                             SearchResultType.PRODUCT, product.id(), item.categoryId(), product.name(), item.aliases()));
                 }
             }
-            return new IndexSnapshot(catalogVersion, DirectoryReader.open(directory), itemsById, productsById);
+            return new SearchIndexSnapshot(catalogVersion, DirectoryReader.open(directory), itemsById, productsById);
         } catch (IOException exception) {
             throw new UncheckedIOException(exception);
         }
     }
 
-    String catalogVersion() {
+    public String catalogVersion() {
         return catalogVersion;
     }
 
-    boolean tryRetain() {
+    public boolean tryRetain() {
         return reader.tryIncRef();
     }
 
-    void release() {
+    public void release() {
         try {
             reader.decRef();
         } catch (IOException exception) {
@@ -114,7 +115,7 @@ final class IndexSnapshot {
         }
     }
 
-    List<SearchResult> search(String query, Long categoryId, int limit) {
+    public List<SearchResult> search(String query, Long categoryId, int limit) {
         String normalizedQuery = SearchText.normalize(query);
         if (normalizedQuery.isEmpty()) {
             return List.of();
@@ -135,7 +136,7 @@ final class IndexSnapshot {
             results.sort(Comparator.comparingDouble(SearchResult::score)
                     .reversed()
                     .thenComparing(SearchResult::type)
-                    .thenComparingLong(IndexSnapshot::resultId));
+                    .thenComparingLong(SearchIndexSnapshot::resultId));
             return results;
         } catch (IOException exception) {
             throw new UncheckedIOException(exception);

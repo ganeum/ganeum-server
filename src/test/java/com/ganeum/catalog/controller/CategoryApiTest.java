@@ -4,19 +4,15 @@ import static com.ganeum.global.jooq.Tables.CATALOG_IMPORT;
 import static com.ganeum.global.jooq.Tables.CATEGORY;
 import static com.ganeum.global.jooq.Tables.ITEM;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.ganeum.IntegrationTestSupport;
-import com.jayway.jsonpath.JsonPath;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
 
 class CategoryApiTest extends IntegrationTestSupport {
 
@@ -86,15 +82,5 @@ class CategoryApiTest extends IntegrationTestSupport {
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(header().doesNotExist("X-Catalog-Version"))
                 .andExpect(jsonPath("$.code").value("ERR_DATA_UNAVAILABLE"));
-    }
-
-    private String issueGuestToken() throws Exception {
-        String responseBody = mockMvc.perform(post("/api/v1/auth/guest")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"deviceId\": \"" + UUID.randomUUID() + "\"}"))
-                .andReturn()
-                .getResponse()
-                .getContentAsString();
-        return JsonPath.read(responseBody, "$.data.guestToken");
     }
 }

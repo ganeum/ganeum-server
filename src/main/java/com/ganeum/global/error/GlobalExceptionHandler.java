@@ -4,6 +4,7 @@ import java.net.URI;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
+import org.springframework.core.MethodParameter;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
@@ -12,6 +13,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
@@ -66,10 +68,22 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         List<FieldViolation> violations = exception.getParameterValidationResults().stream()
                 .flatMap(parameterResult -> parameterResult.getResolvableErrors().stream()
                         .map(parameterError -> new FieldViolation(
-                                parameterResult.getMethodParameter().getParameterName(),
+                                requestParameterName(parameterResult.getMethodParameter()),
                                 parameterError.getDefaultMessage())))
                 .toList();
         return validationProblem(exception, violations, headers, status, request);
+    }
+
+    // 오류의 field는 자바 변수 이름이 아니라 요청에 쓰는 이름이다: @RequestParam(name = "q") String query → "q"
+    private static String requestParameterName(MethodParameter methodParameter) {
+        RequestParam requestParam = methodParameter.getParameterAnnotation(RequestParam.class);
+        if (requestParam != null && !requestParam.name().isEmpty()) {
+            return requestParam.name();
+        }
+        if (requestParam != null && !requestParam.value().isEmpty()) {
+            return requestParam.value();
+        }
+        return methodParameter.getParameterName();
     }
 
     private ResponseEntity<Object> validationProblem(

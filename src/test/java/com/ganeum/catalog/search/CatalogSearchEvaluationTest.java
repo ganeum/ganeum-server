@@ -4,16 +4,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ganeum.IntegrationTestSupport;
 import com.ganeum.catalog.CatalogFixture;
+import com.ganeum.catalog.service.CatalogSearchService;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -25,31 +26,39 @@ class CatalogSearchEvaluationTest extends IntegrationTestSupport {
     private static final double MINIMUM_TOP_ONE_RATE = 0.9;
 
     @Autowired
-    CatalogSearchIndex catalogSearchIndex;
+    CatalogSearchService catalogSearchService;
 
     @Test
     void recallOnTheEvaluationSetStaysAboveTheBaseline() throws IOException {
         CatalogFixture.load(dslContext);
-        catalogSearchIndex.rebuild();
+        catalogSearchService.rebuild();
 
         Map<String, GroupResult> resultsByGroup = new LinkedHashMap<>();
+        List<String> misses = new ArrayList<>();
         for (EvaluationCase evaluationCase : readEvaluationSet()) {
-            List<SearchResult> results = catalogSearchIndex.search(evaluationCase.query(), null, CANDIDATE_COUNT);
+            List<SearchResult> results = catalogSearchService
+                    .search(evaluationCase.query(), null, CANDIDATE_COUNT)
+                    .items();
             int rank = rankOfFirstTarget(results, evaluationCase.targets());
             resultsByGroup
                     .computeIfAbsent(evaluationCase.group(), group -> new GroupResult())
                     .add(rank);
             if (rank != 1) {
-                System.out.printf("1위 아님: %s → 순위 %d, 상위 3개 %s%n", evaluationCase.query(), rank, describe(results));
+                misses.add(describeMiss(evaluationCase, rank, results));
             }
         }
 
         GroupResult total = new GroupResult();
-        resultsByGroup.forEach((group, groupResult) -> {
-            System.out.printf("%s: %s%n", group, groupResult);
-            total.addAll(groupResult);
-        });
-        System.out.printf("전체: %s%n", total);
+        resultsByGroup.values().forEach(total::addAll);
+        StringBuilder report = new StringBuilder();
+        report.append("%n검색 평가: %d건, 상위 %d개까지 봄%n".formatted(total.caseCount, CANDIDATE_COUNT));
+        resultsByGroup.forEach((group, groupResult) -> report.append(groupResult.line(group)));
+        report.append(total.line("전체"));
+        if (!misses.isEmpty()) {
+            report.append("%n1위가 아닌 검색어 %d건%n".formatted(misses.size()));
+            misses.forEach(report::append);
+        }
+        System.out.print(report);
 
         assertThat(total.recall()).isGreaterThanOrEqualTo(MINIMUM_RECALL);
         assertThat(total.topOneRate()).isGreaterThanOrEqualTo(MINIMUM_TOP_ONE_RATE);
@@ -71,8 +80,43 @@ class CatalogSearchEvaluationTest extends IntegrationTestSupport {
         return "PRODUCT:" + result.product().id();
     }
 
-    private static String describe(List<SearchResult> results) {
-        return results.stream().limit(3).map(CatalogSearchEvaluationTest::key).collect(Collectors.joining(", "));
+    private static String describeMiss(EvaluationCase evaluationCase, int rank, List<SearchResult> results) {
+        StringBuilder miss = new StringBuilder();
+        miss.append("  「%s」 %s (%s)%n".formatted(evaluationCase.query(), rankText(rank), evaluationCase.group()));
+        for (int index = 0; index < Math.min(3, results.size()); index++) {
+            miss.append(describeResult(index + 1, results.get(index), evaluationCase.targets()));
+        }
+        if (rank > 3) {
+            miss.append("      ...%n".formatted());
+            miss.append(describeResult(rank, results.get(rank - 1), evaluationCase.targets()));
+        }
+        return miss.toString();
+    }
+
+    private static String rankText(int rank) {
+        if (rank < 0) {
+            return "상위 %d개 안에 없음".formatted(CANDIDATE_COUNT);
+        }
+        return "%d위".formatted(rank);
+    }
+
+    private static String describeResult(int rank, SearchResult result, Set<String> targets) {
+        String marker = "";
+        if (targets.contains(key(result))) {
+            marker = "  ← 찾을 것";
+        }
+        return "    %2d. %.3f %-6s %s%s%n".formatted(rank, result.score(), result.match(), resultName(result), marker);
+    }
+
+    private static String resultName(SearchResult result) {
+        if (result.product() == null) {
+            return "[품목] " + result.item().name();
+        }
+        return "[상품] %s %s (품목 %s)"
+                .formatted(
+                        result.product().name(),
+                        result.product().size(),
+                        result.item().name());
     }
 
     private static List<EvaluationCase> readEvaluationSet() throws IOException {
@@ -120,10 +164,17 @@ class CatalogSearchEvaluationTest extends IntegrationTestSupport {
             return (double) topOneCount / caseCount;
         }
 
-        @Override
-        public String toString() {
-            return "%d건, 1위 %d(%.3f), 상위 %d개 안 %d(%.3f)"
-                    .formatted(caseCount, topOneCount, topOneRate(), CANDIDATE_COUNT, foundCount, recall());
+        String line(String label) {
+            return "  1위 %2d/%2d (%.3f)   상위 %d개 안 %2d/%2d (%.3f)   %s%n"
+                    .formatted(
+                            topOneCount,
+                            caseCount,
+                            topOneRate(),
+                            CANDIDATE_COUNT,
+                            foundCount,
+                            caseCount,
+                            recall(),
+                            label);
         }
     }
 }

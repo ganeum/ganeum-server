@@ -1,12 +1,18 @@
 package com.ganeum;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
 import com.ganeum.global.jooq.DefaultSchema;
+import com.jayway.jsonpath.JsonPath;
+import java.util.UUID;
 import org.jooq.DSLContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 // 상속하면 스프링 컨텍스트가 캐시되어 MySQL 컨테이너도 한 번만 뜬다.
@@ -27,5 +33,16 @@ public abstract class IntegrationTestSupport {
         DefaultSchema.DEFAULT_SCHEMA
                 .getTables()
                 .forEach(table -> dslContext.deleteFrom(table).execute());
+    }
+
+    protected String issueGuestToken() throws Exception {
+        String responseBody = mockMvc.perform(post("/api/v1/auth/guest")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"deviceId\": \"" + UUID.randomUUID() + "\"}"))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        return JsonPath.read(responseBody, "$.data.guestToken");
     }
 }

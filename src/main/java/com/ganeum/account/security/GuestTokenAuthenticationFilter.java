@@ -14,8 +14,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-// Authorization: Bearer gst_… 를 읽어 계정을 SecurityContext에 넣는다.
-// 토큰이 없거나 틀려도 여기서 막지 않는다. 인증이 필요한 경로인지는 SecurityConfig가 판단해서 401을 낸다.
+// 토큰이 없거나 틀려도 여기서 막지 않는다. 401은 SecurityConfig의 경로 규칙이 낸다.
 @RequiredArgsConstructor
 public class GuestTokenAuthenticationFilter extends OncePerRequestFilter {
 
@@ -24,12 +23,12 @@ public class GuestTokenAuthenticationFilter extends OncePerRequestFilter {
     private final GuestTokenService guestTokenService;
 
     @Override
-    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
-        String header = request.getHeader(HttpHeaders.AUTHORIZATION);
-        if (header != null && header.startsWith(BEARER)) {
+        String authorization = request.getHeader(HttpHeaders.AUTHORIZATION);
+        if (authorization != null && authorization.startsWith(BEARER)) {
             guestTokenService
-                    .findAccountByValidToken(header.substring(BEARER.length()))
+                    .findAccountByValidToken(authorization.substring(BEARER.length()))
                     .ifPresent(account -> SecurityContextHolder.getContext()
                             .setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
                                     account,
@@ -37,6 +36,6 @@ public class GuestTokenAuthenticationFilter extends OncePerRequestFilter {
                                     List.of(new SimpleGrantedAuthority(
                                             "ROLE_" + account.role().name())))));
         }
-        chain.doFilter(request, response);
+        filterChain.doFilter(request, response);
     }
 }

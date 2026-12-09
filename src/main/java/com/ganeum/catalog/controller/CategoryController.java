@@ -5,7 +5,6 @@ import com.ganeum.catalog.service.CatalogVersionService;
 import com.ganeum.catalog.service.CategoryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.ResponseEntity.BodyBuilder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -20,10 +19,8 @@ public class CategoryController {
 
     @GetMapping
     public ResponseEntity<CategoryListResponse> getCategories() {
-        BodyBuilder response = ResponseEntity.ok();
-        catalogVersionService
-                .currentVersion()
-                .ifPresent(version -> response.header(CatalogVersionService.HEADER, version));
-        return response.body(categoryService.getCategories());
+        return ResponseEntity.ok()
+                .header(CatalogVersionService.HEADER, catalogVersionService.currentVersion())
+                .body(categoryService.getCategories());
     }
 }

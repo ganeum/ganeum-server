@@ -20,7 +20,7 @@ public class KstInstantSerializer extends StdSerializer<Instant> {
     }
 
     @Override
-    public void serialize(Instant value, JsonGenerator gen, SerializationContext context) {
-        gen.writeString(FORMAT.format(value));
+    public void serialize(Instant instant, JsonGenerator generator, SerializationContext context) {
+        generator.writeString(FORMAT.format(instant));
     }
 }

@@ -33,15 +33,15 @@ class GuestTokenApiTest extends IntegrationTestSupport {
     void issuesTokenAndStoresOnlyItsHash() throws Exception {
         Instant before = Instant.now();
 
-        String body = mockMvc.perform(issueWithDeviceId(DEVICE_ID))
+        String responseBody = mockMvc.perform(issueWithDeviceId(DEVICE_ID))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success").value(true))
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
 
-        String token = JsonPath.read(body, "$.data.guestToken");
-        String expiresAt = JsonPath.read(body, "$.data.expiresAt");
+        String token = JsonPath.read(responseBody, "$.data.guestToken");
+        String expiresAt = JsonPath.read(responseBody, "$.data.expiresAt");
         assertThat(token).startsWith("gst_").hasSizeGreaterThan(40);
         assertThat(expiresAt).endsWith("+09:00");
         assertThat(OffsetDateTime.parse(expiresAt).toInstant())
@@ -95,10 +95,10 @@ class GuestTokenApiTest extends IntegrationTestSupport {
                 """.formatted(deviceId));
     }
 
-    private static RequestBuilder issueRaw(String json) {
+    private static RequestBuilder issueRaw(String requestJson) {
         return post("/api/v1/auth/guest")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(json);
+                .content(requestJson);
     }
 
     private static byte[] sha256(String token) throws Exception {

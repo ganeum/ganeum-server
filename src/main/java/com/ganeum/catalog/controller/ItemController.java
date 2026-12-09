@@ -1,0 +1,33 @@
+package com.ganeum.catalog.controller;
+
+import com.ganeum.catalog.dto.ItemListResponse;
+import com.ganeum.catalog.service.CatalogVersionService;
+import com.ganeum.catalog.service.ItemService;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/v1/items")
+@RequiredArgsConstructor
+public class ItemController {
+
+    private final ItemService itemService;
+    private final CatalogVersionService catalogVersionService;
+
+    // limit 최대 300: 사용 중인 품목 232개를 한번에 받을수 있게
+    @GetMapping
+    public ResponseEntity<ItemListResponse> getItems(
+            @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) String cursor,
+            @RequestParam(defaultValue = "50") @Min(1) @Max(300) int limit) {
+        return ResponseEntity.ok()
+                .header(CatalogVersionService.HEADER, catalogVersionService.currentVersion())
+                .body(itemService.getItems(categoryId, cursor, limit));
+    }
+}

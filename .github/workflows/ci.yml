@@ -18,7 +18,6 @@ jobs:
           distribution: temurin
           java-version: '25'
       - uses: gradle/actions/setup-gradle@v6
-      # 컴파일, 테스트(Testcontainers MySQL), spotlessCheck, ArchUnit, JaCoCo 보고서
       - run: ./gradlew build
       - name: 테스트 결과 올리기
         if: failure()

@@ -69,14 +69,14 @@ class AuthenticationTest extends IntegrationTestSupport {
     }
 
     private String issueGuestToken() throws Exception {
-        String body = mockMvc.perform(post("/api/v1/auth/guest")
+        String responseBody = mockMvc.perform(post("/api/v1/auth/guest")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"deviceId\": \"" + UUID.randomUUID() + "\"}"))
                 .andExpect(status().isCreated())
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
-        return JsonPath.read(body, "$.data.guestToken");
+        return JsonPath.read(responseBody, "$.data.guestToken");
     }
 
     private static byte[] sha256(String token) throws Exception {

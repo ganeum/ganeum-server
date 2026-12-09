@@ -21,7 +21,7 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         return http
-                // 토큰으로만 인증하는 API라 세션·쿠키·폼 로그인을 쓰지 않는다.
+                // 토큰으로만 인증하는 API라 세션, 쿠키, 폼 로그인을 쓰지 않는다.
                 .csrf(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)

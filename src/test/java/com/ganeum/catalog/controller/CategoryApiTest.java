@@ -22,7 +22,7 @@ class CategoryApiTest extends IntegrationTestSupport {
 
     @Test
     void returnsActiveCategoriesInChipOrderWithActiveItemCount() throws Exception {
-        // 칩 순서를 id와 다르게 두고, 사용 중지한 카테고리·품목을 하나씩 섞는다.
+        // 칩 순서를 id와 다르게 두고, 사용 중지한 카테고리와 품목을 하나씩 섞는다.
         dslContext
                 .insertInto(
                         CATEGORY,

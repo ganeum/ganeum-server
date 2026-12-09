@@ -1,4 +1,4 @@
-package com.ganeum.account.repository;
+package com.ganeum.account.repository.command;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

@@ -4,7 +4,7 @@ import com.ganeum.account.AccountRole;
 import com.ganeum.account.LoginAccount;
 import com.ganeum.account.dto.GuestTokenResponse;
 import com.ganeum.account.entity.Account;
-import com.ganeum.account.repository.AccountRepository;
+import com.ganeum.account.repository.command.AccountRepository;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;

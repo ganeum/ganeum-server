@@ -4,7 +4,7 @@ import static com.ganeum.global.jooq.Tables.ACCOUNT;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ganeum.account.entity.Account;
-import com.ganeum.account.repository.AccountRepository;
+import com.ganeum.account.repository.command.AccountRepository;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.util.UUID;

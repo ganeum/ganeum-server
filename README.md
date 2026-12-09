@@ -34,8 +34,8 @@ Docker가 켜져 있어야 해요. `bootRun`이 `compose.yaml`의 MySQL 8.4를 �
 
 | 하는 일 | 도구 | 둘 곳 |
 | --- | --- | --- |
-| API 응답용 조회(목록·상세·집계·검색) | jOOQ | `repository/XxxQueryRepository`, 응답 DTO로 바로 받아요 |
-| 엔티티를 읽어 고치고 저장하기, 그 전의 `findById` 같은 단순 조회 | JPA | `repository/XxxRepository`(Spring Data) |
+| API 응답용 조회(목록·상세·집계·검색) | jOOQ | `repository/query/XxxQueryRepository`, 응답 DTO로 바로 받아요 |
+| 엔티티를 읽어 고치고 저장하기, 그 전의 `findById` 같은 단순 조회 | JPA | `repository/command/XxxRepository`(Spring Data) |
 
 - **jOOQ 코드 생성:** `./gradlew build`가 `generateJooqClasses`를 먼저 돌려요. MySQL 8.4 컨테이너에 Flyway 마이그레이션을 적용하고, 그 스키마로 `build/generated-jooq`의 `com.ganeum.global.jooq`(테이블·칼럼 클래스)를 만들어요. 마이그레이션 파일이 바뀌지 않으면 다시 만들지 않아요. Docker가 필요해요.
 - **같은 트랜잭션:** jOOQ와 JPA는 같은 커넥션과 트랜잭션을 써요. 다만 JPA가 아직 DB에 보내지 않은 변경(저장 지연)은 jOOQ에 보이지 않아요. 같은 트랜잭션에서 JPA로 바꾼 뒤 jOOQ로 읽어야 하면 먼저 `entityManager.flush()`를 불러요(`JpaJooqTransactionTest`).
@@ -74,4 +74,5 @@ Docker가 켜져 있어야 해요. `bootRun`이 `compose.yaml`의 MySQL 8.4를 �
 
 - `global`은 도메인 모듈을 참조하지 않아요. Modulith는 상대 모듈이 공개한 것을 쓰는 참조는 막지 않아서 ArchUnit으로 따로 막아요.
 - 참조는 controller → service → repository 한 방향이에요. 컨트롤러는 리포지토리와 엔티티를 직접 쓰지 않아요.
-- `@RestController`는 `controller`, `@Service`는 `service`, 리포지토리 인터페이스는 `repository`, `@Entity`는 `entity` 패키지에 둬요.
+- `@RestController`는 `controller`, `@Service`는 `service`, `@Entity`는 `entity` 패키지에 둬요.
+- JPA 리포지토리 인터페이스는 `repository/command`에 두고, `DSLContext`(jOOQ)는 `repository/query`의 클래스만 써요.

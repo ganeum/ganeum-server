@@ -1,7 +1,7 @@
 package com.ganeum.catalog.service;
 
 import com.ganeum.catalog.dto.CategoryListResponse;
-import com.ganeum.catalog.repository.CategoryQueryRepository;
+import com.ganeum.catalog.repository.query.CategoryQueryRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

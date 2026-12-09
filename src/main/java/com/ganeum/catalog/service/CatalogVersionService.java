@@ -1,7 +1,6 @@
 package com.ganeum.catalog.service;
 
-import com.ganeum.catalog.entity.CatalogImport;
-import com.ganeum.catalog.repository.CatalogImportRepository;
+import com.ganeum.catalog.repository.query.CatalogImportQueryRepository;
 import com.ganeum.global.error.ApiException;
 import com.ganeum.global.error.ErrorCode;
 import lombok.RequiredArgsConstructor;
@@ -14,13 +13,12 @@ public class CatalogVersionService {
 
     public static final String HEADER = "X-Catalog-Version";
 
-    private final CatalogImportRepository catalogImportRepository;
+    private final CatalogImportQueryRepository catalogImportQueryRepository;
 
     @Transactional(readOnly = true)
     public String currentVersion() {
-        return catalogImportRepository
-                .findTopByOrderByIdDesc()
-                .map(CatalogImport::getVersion)
+        return catalogImportQueryRepository
+                .findLatestVersion()
                 .orElseThrow(() -> new ApiException(ErrorCode.DATA_UNAVAILABLE, "카탈로그를 불러올 수 없어요. 잠시 후 다시 시도해 주세요."));
     }
 }

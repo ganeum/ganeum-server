@@ -2,7 +2,7 @@ package com.ganeum.catalog.service;
 
 import com.ganeum.catalog.dto.ItemListResponse;
 import com.ganeum.catalog.dto.ItemResponse;
-import com.ganeum.catalog.repository.ItemQueryRepository;
+import com.ganeum.catalog.repository.query.ItemQueryRepository;
 import com.ganeum.global.pagination.IdCursor;
 import java.util.List;
 import lombok.RequiredArgsConstructor;

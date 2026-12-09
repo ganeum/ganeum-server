@@ -1,4 +1,4 @@
-package com.ganeum.catalog.repository;
+package com.ganeum.catalog.repository.query;
 
 import static com.ganeum.global.jooq.Tables.ITEM;
 import static com.ganeum.global.jooq.Tables.PRODUCT;

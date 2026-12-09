@@ -1,4 +1,4 @@
-package com.ganeum.account.repository;
+package com.ganeum.account.repository.command;
 
 import com.ganeum.account.entity.Account;
 import java.util.Optional;

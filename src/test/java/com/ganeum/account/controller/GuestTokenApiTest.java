@@ -8,7 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.ganeum.IntegrationTestSupport;
 import com.ganeum.account.entity.Account;
 import com.ganeum.account.entity.AccountKind;
-import com.ganeum.account.repository.AccountRepository;
+import com.ganeum.account.repository.command.AccountRepository;
 import com.jayway.jsonpath.JsonPath;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;

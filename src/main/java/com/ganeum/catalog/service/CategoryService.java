@@ -1,8 +1,7 @@
 package com.ganeum.catalog.service;
 
 import com.ganeum.catalog.dto.CategoryListResponse;
-import com.ganeum.catalog.dto.CategoryResponse;
-import com.ganeum.catalog.repository.CategoryRepository;
+import com.ganeum.catalog.repository.CategoryQueryRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -11,12 +10,10 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class CategoryService {
 
-    private final CategoryRepository categoryRepository;
+    private final CategoryQueryRepository categoryQueryRepository;
 
     @Transactional(readOnly = true)
     public CategoryListResponse getCategories() {
-        return new CategoryListResponse(categoryRepository.findActiveWithItemCount().stream()
-                .map(CategoryResponse::from)
-                .toList());
+        return new CategoryListResponse(categoryQueryRepository.findActiveWithItemCount());
     }
 }

@@ -58,7 +58,7 @@ Docker가 켜져 있어야 해요. `bootRun`이 `compose.yaml`의 MySQL 8.4를 �
 
 ## 배포
 
-- 운영 서버는 `https://api.ganeum.app`이에요. AWS 서울 리전의 ECS Fargate(ARM64)와 RDS for MySQL 8.4에서 돌아요. 인프라는 [ganeum-infra](https://github.com/ganeum/ganeum-infra)의 Terraform으로 관리해요.
+- 인프라(ECS Fargate, RDS, 도메인)는 [ganeum-infra](https://github.com/ganeum/ganeum-infra)의 Terraform으로 관리해요. 운영 환경은 그 README를 봐요.
 - `main`에 머지되어 CI가 통과하면 `Deploy` 워크플로가 jar를 만들고, ARM64 이미지를 ECR에 올리고, ECS 서비스를 롤링으로 갱신해요. AWS 권한은 OIDC로 받아서 저장소에 접근 키를 두지 않아요. Actions 화면에서 손으로 실행할 수도 있어요.
 - 운영 DB 접속 정보는 태스크 정의가 환경 변수(`SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`)로 넣어요. 비밀번호는 Secrets Manager에 있어요. 그래서 `application.yml`에는 DB 설정을 두지 않아요.
 - jOOQ 코드 생성에 Docker가 필요해서 jar는 이미지 밖에서 만들고, `Dockerfile`은 그 jar를 복사만 해요.

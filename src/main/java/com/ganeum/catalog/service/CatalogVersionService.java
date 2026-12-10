@@ -1,6 +1,6 @@
 package com.ganeum.catalog.service;
 
-import com.ganeum.catalog.repository.query.CatalogImportQueryRepository;
+import com.ganeum.catalog.repository.query.CatalogVersionQueryRepository;
 import com.ganeum.global.error.ApiException;
 import com.ganeum.global.error.ErrorCode;
 import lombok.RequiredArgsConstructor;
@@ -13,11 +13,11 @@ public class CatalogVersionService {
 
     public static final String HEADER = "X-Catalog-Version";
 
-    private final CatalogImportQueryRepository catalogImportQueryRepository;
+    private final CatalogVersionQueryRepository catalogVersionQueryRepository;
 
     @Transactional(readOnly = true)
     public String currentVersion() {
-        return catalogImportQueryRepository
+        return catalogVersionQueryRepository
                 .findLatestVersion()
                 .orElseThrow(() -> new ApiException(ErrorCode.DATA_UNAVAILABLE, "카탈로그를 불러올 수 없어요. 잠시 후 다시 시도해 주세요."));
     }

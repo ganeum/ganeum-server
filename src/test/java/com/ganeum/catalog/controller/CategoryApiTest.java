@@ -1,6 +1,6 @@
 package com.ganeum.catalog.controller;
 
-import static com.ganeum.global.jooq.Tables.CATALOG_IMPORT;
+import static com.ganeum.global.jooq.Tables.CATALOG_VERSION;
 import static com.ganeum.global.jooq.Tables.CATEGORY;
 import static com.ganeum.global.jooq.Tables.ITEM;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -49,11 +49,11 @@ class CategoryApiTest extends IntegrationTestSupport {
                 .execute();
         dslContext
                 .insertInto(
-                        CATALOG_IMPORT,
-                        CATALOG_IMPORT.VERSION,
-                        CATALOG_IMPORT.ITEM_COUNT,
-                        CATALOG_IMPORT.PRODUCT_COUNT,
-                        CATALOG_IMPORT.IMPORTED_AT)
+                        CATALOG_VERSION,
+                        CATALOG_VERSION.VERSION,
+                        CATALOG_VERSION.ITEM_COUNT,
+                        CATALOG_VERSION.PRODUCT_COUNT,
+                        CATALOG_VERSION.CREATED_AT)
                 .values("8e47df3", 2, 0, LocalDateTime.of(2026, 12, 1, 0, 0))
                 .execute();
 

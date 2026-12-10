@@ -1,6 +1,6 @@
 package com.ganeum.catalog.controller;
 
-import static com.ganeum.global.jooq.Tables.CATALOG_IMPORT;
+import static com.ganeum.global.jooq.Tables.CATALOG_VERSION;
 import static com.ganeum.global.jooq.Tables.CATEGORY;
 import static com.ganeum.global.jooq.Tables.ITEM;
 import static com.ganeum.global.jooq.Tables.PRODUCT;
@@ -22,7 +22,7 @@ import org.springframework.test.web.servlet.ResultActions;
 
 class ItemApiTest extends IntegrationTestSupport {
 
-    private static final LocalDateTime IMPORTED_AT = LocalDateTime.of(2026, 12, 1, 0, 0);
+    private static final LocalDateTime CREATED_AT = LocalDateTime.of(2026, 12, 1, 0, 0);
 
     String token;
 
@@ -65,17 +65,17 @@ class ItemApiTest extends IntegrationTestSupport {
                         PRODUCT.SPEC_LABEL,
                         PRODUCT.RETIRED,
                         PRODUCT.CREATED_AT)
-                .values(79L, 11L, "CATALOG", "신라면(5개입)", "신라면", "5개", false, IMPORTED_AT)
-                .values(80L, 11L, "CATALOG", "옛 라면", "옛라면", "5개", true, IMPORTED_AT)
+                .values(79L, 11L, "CATALOG", "신라면(5개입)", "신라면", "5개", false, CREATED_AT)
+                .values(80L, 11L, "CATALOG", "옛 라면", "옛라면", "5개", true, CREATED_AT)
                 .execute();
         dslContext
                 .insertInto(
-                        CATALOG_IMPORT,
-                        CATALOG_IMPORT.VERSION,
-                        CATALOG_IMPORT.ITEM_COUNT,
-                        CATALOG_IMPORT.PRODUCT_COUNT,
-                        CATALOG_IMPORT.IMPORTED_AT)
-                .values("8e47df3", 4, 1, IMPORTED_AT)
+                        CATALOG_VERSION,
+                        CATALOG_VERSION.VERSION,
+                        CATALOG_VERSION.ITEM_COUNT,
+                        CATALOG_VERSION.PRODUCT_COUNT,
+                        CATALOG_VERSION.CREATED_AT)
+                .values("8e47df3", 4, 1, CREATED_AT)
                 .execute();
         token = issueGuestToken();
     }

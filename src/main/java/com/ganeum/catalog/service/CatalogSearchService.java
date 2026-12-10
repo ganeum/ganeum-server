@@ -1,8 +1,8 @@
 package com.ganeum.catalog.service;
 
 import com.ganeum.catalog.dto.SearchResponse;
-import com.ganeum.catalog.repository.query.CatalogImportQueryRepository;
 import com.ganeum.catalog.repository.query.CatalogSearchQueryRepository;
+import com.ganeum.catalog.repository.query.CatalogVersionQueryRepository;
 import com.ganeum.catalog.search.SearchIndexSnapshot;
 import com.ganeum.catalog.search.SearchableItem;
 import com.ganeum.catalog.search.SearchableProduct;
@@ -23,7 +23,7 @@ import org.springframework.stereotype.Service;
 public class CatalogSearchService {
 
     private final CatalogSearchQueryRepository catalogSearchQueryRepository;
-    private final CatalogImportQueryRepository catalogImportQueryRepository;
+    private final CatalogVersionQueryRepository catalogVersionQueryRepository;
     private final AtomicReference<SearchIndexSnapshot> currentSnapshot =
             new AtomicReference<>(SearchIndexSnapshot.build(null, List.of(), List.of()));
 
@@ -43,7 +43,7 @@ public class CatalogSearchService {
 
     @Scheduled(initialDelay = 1, fixedDelay = 1, timeUnit = TimeUnit.MINUTES)
     public void rebuildIfCatalogChanged() {
-        String latestVersion = catalogImportQueryRepository.findLatestVersion().orElse(null);
+        String latestVersion = catalogVersionQueryRepository.findLatestVersion().orElse(null);
         if (!Objects.equals(currentSnapshot.get().catalogVersion(), latestVersion)) {
             rebuild();
         }
@@ -51,7 +51,8 @@ public class CatalogSearchService {
 
     public synchronized void rebuild() {
         long startedAt = System.nanoTime();
-        String catalogVersion = catalogImportQueryRepository.findLatestVersion().orElse(null);
+        String catalogVersion =
+                catalogVersionQueryRepository.findLatestVersion().orElse(null);
         List<SearchableItem> items = catalogSearchQueryRepository.findActiveItems();
         List<SearchableProduct> products = catalogSearchQueryRepository.findActiveProducts();
         currentSnapshot

@@ -11,10 +11,10 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 @Entity
-@Table(name = "catalog_import")
+@Table(name = "catalog_version")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class CatalogImport {
+public class CatalogVersion {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -26,5 +26,5 @@ public class CatalogImport {
 
     private int productCount;
 
-    private Instant importedAt;
+    private Instant createdAt;
 }

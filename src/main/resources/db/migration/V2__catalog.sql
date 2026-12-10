@@ -99,13 +99,13 @@ CREATE TABLE `product_source_code` (
   CONSTRAINT `ck_product_source_code_1` CHECK (source IN ('KAMIS','CHAMGAGYEOK','ONLINE'))
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '상품의 출처별 코드';
 
--- ganeum-catalog를 DB에 넣을 때마다 한 줄씩 남기는 기록. 추가만 하고 고치지 않는다.
+-- 카탈로그를 바꿀 때마다 한 줄씩 남기는 버전 기록. 추가만 하고 고치지 않는다.
 -- 가장 최근 줄의 version을 앱에 X-Catalog-Version 헤더로 보내서, 앱이 카탈로그가 바뀌었는지 알게 한다.
-CREATE TABLE `catalog_import` (
-  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '적재 id',
-  `version` VARCHAR(40) NOT NULL COMMENT '카탈로그 커밋',
+CREATE TABLE `catalog_version` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '버전 id',
+  `version` VARCHAR(40) NOT NULL COMMENT '카탈로그 버전',
   `item_count` INT UNSIGNED NOT NULL COMMENT '품목 수',
   `product_count` INT UNSIGNED NOT NULL COMMENT '상품 수',
-  `imported_at` DATETIME(3) NOT NULL COMMENT '적재 시각',
+  `created_at` DATETIME(3) NOT NULL COMMENT '만든 시각',
   PRIMARY KEY (`id`)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '카탈로그 적재 기록';
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '카탈로그 버전 기록';

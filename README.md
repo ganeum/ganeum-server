@@ -23,6 +23,7 @@ Docker가 켜져 있어야 해요. `bootRun`이 `compose.yaml`의 MySQL 8.4를 �
 
 - 서버 전체를 띄우는 테스트는 `IntegrationTestSupport`를 상속해요. `mockMvc`와 `dslContext`도 여기서 받아 써요. 모든 통합 테스트가 같은 설정을 쓰면 스프링 컨텍스트가 캐시되어 MySQL 컨테이너가 한 번만 떠요. 테스트 클래스에 `@MockitoBean`처럼 설정을 바꾸는 것을 더하면 컨텍스트와 컨테이너가 하나 더 생겨서 느려져요.
 - 컨트롤러 하나만 볼 때는 `@WebMvcTest`를 써요. DB를 띄우지 않아서 빨라요.
+- 입력만으로 결과가 정해지는 코드(cursor, 검색어 정리, 검색 인덱스, 앞으로의 label 만들기와 판정 계산)는 스프링 없이 객체를 직접 만들어 단위 테스트해요. 제약, 쿼리, 트랜잭션처럼 DB가 보장하는 것은 통합 테스트로 봐요.
 - **테스트 데이터:** 문자열 SQL을 쓰지 않아요. 엔티티가 없는 테이블(카탈로그 등)은 jOOQ(`dslContext.insertInto(ITEM, …)`)로, 엔티티가 있으면 JPA 리포지토리로 넣어요. 칼럼 이름이나 타입이 틀리면 컴파일에서 잡혀요.
 - **테스트 사이 데이터 정리:** 테스트마다 시작 전에 jOOQ 생성 코드에 있는 모든 테이블을 비워요(`flyway_schema_history`는 생성 코드에 없어요). `IntegrationTestSupport`의 `@BeforeEach`가 해요.
   - `@Transactional` 롤백은 쓰지 않아요. 테스트가 트랜잭션 안에서 돌면 실제 요청에서는 나는 `LazyInitializationException`(`open-in-view: false`)이나 커밋 시점의 제약 위반을 테스트가 놓쳐요.

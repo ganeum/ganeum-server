@@ -74,7 +74,7 @@ Docker가 켜져 있어야 해요. `bootRun`이 `compose.yaml`의 MySQL 8.4를 �
 | `catalog` | 카탈로그 | `search`(글자 조각 검색) |
 | `source` | 가격 원본과 기준가 계산 | `online`(온라인 가격 배치) |
 | `pricecheck` | 판정 | `judgment`(판정 규칙) |
-| `records` | 내 기록 | |
+| `bookmark` | 북마크 | |
 | `ganeumi` | 가느미 | |
 | `global` | 공유: 응답 감싸기, 오류 응답, JSON 시각 형식, 페이지 cursor, jOOQ 생성 코드 | 모두 공개(OPEN) |
 

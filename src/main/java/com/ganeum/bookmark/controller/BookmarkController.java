@@ -1,0 +1,49 @@
+package com.ganeum.bookmark.controller;
+
+import com.ganeum.account.LoginAccount;
+import com.ganeum.bookmark.dto.BookmarkAddResult;
+import com.ganeum.bookmark.dto.BookmarkItemRequest;
+import com.ganeum.bookmark.dto.BookmarkProductRequest;
+import com.ganeum.bookmark.dto.BookmarkResponse;
+import com.ganeum.bookmark.service.BookmarkService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+
+@RestController
+@RequestMapping("/api/v1/bookmarks")
+@RequiredArgsConstructor
+public class BookmarkController {
+
+    private final BookmarkService bookmarkService;
+
+    @PostMapping("/items")
+    public ResponseEntity<BookmarkResponse> addItem(
+            @AuthenticationPrincipal LoginAccount account, @Valid @RequestBody BookmarkItemRequest request) {
+        return respond(bookmarkService.addItem(account.accountId(), request));
+    }
+
+    @PostMapping("/products")
+    public ResponseEntity<BookmarkResponse> addProduct(
+            @AuthenticationPrincipal LoginAccount account, @Valid @RequestBody BookmarkProductRequest request) {
+        return respond(bookmarkService.addProduct(account.accountId(), request));
+    }
+
+    private static ResponseEntity<BookmarkResponse> respond(BookmarkAddResult result) {
+        BookmarkResponse bookmark = result.bookmark();
+        if (!result.created()) {
+            return ResponseEntity.ok(bookmark);
+        }
+        return ResponseEntity.created(ServletUriComponentsBuilder.fromCurrentRequestUri()
+                        .path("/{id}")
+                        .buildAndExpand(bookmark.id())
+                        .toUri())
+                .body(bookmark);
+    }
+}

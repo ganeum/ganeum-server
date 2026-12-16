@@ -4,7 +4,7 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 
-/** Notion 「가늠 서버 API」 공통 오류 표와 같다. */
+/** 「가늠 서버 API」 문서의 공통 오류 표와 같다. */
 @Getter
 @RequiredArgsConstructor
 public enum ErrorCode {

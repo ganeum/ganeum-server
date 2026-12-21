@@ -47,4 +47,8 @@ public class BookmarkItem {
         bookmark.createdAt = createdAt;
         return bookmark;
     }
+
+    public boolean isOwnedBy(long accountId) {
+        return this.accountId == accountId;
+    }
 }

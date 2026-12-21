@@ -10,8 +10,10 @@ import static org.assertj.core.api.Assertions.fail;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.nullValue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -322,6 +324,41 @@ class BookmarkApiTest extends IntegrationTestSupport {
                     .andExpect(jsonPath("$.code").value("ERR_VALIDATION"))
                     .andExpect(jsonPath("$.errors[0].field").value("limit"));
         }
+    }
+
+    @Test
+    void deleteRemovesOnlyThatBookmark() throws Exception {
+        int egg = addItemId(EGG_30);
+        int ramen = addItemId(RAMEN_5);
+        int ramenProduct = addProductId("{\"productId\": 79}");
+
+        mockMvc.perform(withToken(delete("/api/v1/bookmarks/items/" + egg)))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+        mockMvc.perform(withToken(delete("/api/v1/bookmarks/products/" + ramenProduct)))
+                .andExpect(status().isNoContent());
+
+        listBookmarks(token)
+                .andExpect(jsonPath("$.data.items[*].type").value(contains("ITEM")))
+                .andExpect(jsonPath("$.data.items[*].id").value(contains(ramen)));
+        mockMvc.perform(withToken(delete("/api/v1/bookmarks/items/" + egg)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("ERR_NOT_FOUND"));
+    }
+
+    @Test
+    void deleteLooksUpTheIdInThePathsOwnTable() throws Exception {
+        int ramenProduct = addProductId("{\"productId\": 79}");
+
+        mockMvc.perform(withToken(delete("/api/v1/bookmarks/items/" + ramenProduct)))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(withToken(delete("/api/v1/bookmarks/products/" + (ramenProduct + 1))))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(withToken(delete("/api/v1/bookmarks/products/abc")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("ERR_VALIDATION"));
+
+        assertThat(dslContext.fetchCount(BOOKMARK_PRODUCT)).isEqualTo(1);
     }
 
     private Map<String, Boolean> retiredByLabel() throws Exception {

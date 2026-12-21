@@ -88,6 +88,24 @@ public class BookmarkService {
         }
     }
 
+    public void deleteItem(long accountId, long bookmarkId) {
+        BookmarkItem bookmark =
+                bookmarkItemRepository.findById(bookmarkId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+        if (!bookmark.isOwnedBy(accountId)) {
+            throw new ApiException(ErrorCode.FORBIDDEN);
+        }
+        bookmarkItemRepository.delete(bookmark);
+    }
+
+    public void deleteProduct(long accountId, long bookmarkId) {
+        BookmarkProduct bookmark =
+                bookmarkProductRepository.findById(bookmarkId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+        if (!bookmark.isOwnedBy(accountId)) {
+            throw new ApiException(ErrorCode.FORBIDDEN);
+        }
+        bookmarkProductRepository.delete(bookmark);
+    }
+
     // DATETIME(3)이 밀리초 아래를 반올림해서, 미리 잘라야 응답 값과 저장된 값이 같다.
     private Instant now() {
         return clock.instant().truncatedTo(ChronoUnit.MILLIS);

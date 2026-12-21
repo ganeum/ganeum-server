@@ -3,16 +3,21 @@ package com.ganeum.bookmark.controller;
 import com.ganeum.account.LoginAccount;
 import com.ganeum.bookmark.dto.BookmarkAddResult;
 import com.ganeum.bookmark.dto.BookmarkItemRequest;
+import com.ganeum.bookmark.dto.BookmarkListResponse;
 import com.ganeum.bookmark.dto.BookmarkProductRequest;
 import com.ganeum.bookmark.dto.BookmarkResponse;
 import com.ganeum.bookmark.service.BookmarkService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
@@ -22,6 +27,14 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 public class BookmarkController {
 
     private final BookmarkService bookmarkService;
+
+    @GetMapping
+    public ResponseEntity<BookmarkListResponse> getBookmarks(
+            @AuthenticationPrincipal LoginAccount account,
+            @RequestParam(required = false) String cursor,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int limit) {
+        return ResponseEntity.ok(bookmarkService.getBookmarks(account.accountId(), cursor, limit));
+    }
 
     @PostMapping("/items")
     public ResponseEntity<BookmarkResponse> addItem(

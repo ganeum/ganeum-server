@@ -6,8 +6,11 @@ import static com.ganeum.global.jooq.Tables.CATEGORY;
 import static com.ganeum.global.jooq.Tables.ITEM;
 import static com.ganeum.global.jooq.Tables.PRODUCT;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.fail;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.nullValue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -18,7 +21,9 @@ import com.jayway.jsonpath.JsonPath;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -30,11 +35,15 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 class BookmarkApiTest extends IntegrationTestSupport {
 
     private static final LocalDateTime CREATED_AT = LocalDateTime.of(2026, 12, 1, 0, 0);
     private static final String EGG_30 = "{\"itemId\": 50, \"size\": {\"amount\": 30, \"unit\": \"EA\"}}";
+    private static final String EGG_10 = "{\"itemId\": 50, \"size\": {\"amount\": 10, \"unit\": \"EA\"}}";
+    private static final String RAMEN_5 = "{\"itemId\": 115, \"size\": {\"amount\": 5, \"unit\": \"EA\"}}";
+    private static final LocalDateTime SAVED_AT = LocalDateTime.of(2026, 12, 10, 0, 0);
 
     String token;
 
@@ -201,6 +210,199 @@ class BookmarkApiTest extends IntegrationTestSupport {
             assertThat(ids).containsOnly(ids.getFirst());
         }
         assertThat(dslContext.fetchCount(BOOKMARK_ITEM)).isEqualTo(1);
+    }
+
+    @Test
+    void listMixesBothTypesNewestFirst() throws Exception {
+        int egg = addItemId(EGG_30);
+        int ramenItem = addItemId(RAMEN_5);
+        int ramenProduct = addProductId("{\"productId\": 79, \"quantity\": 2}");
+        int eggProduct = addProductId("{\"productId\": 584}");
+        saveItemAt(egg, SAVED_AT.plusHours(3));
+        saveItemAt(ramenItem, SAVED_AT.plusHours(2));
+        saveProductAt(ramenProduct, SAVED_AT.plusHours(2));
+        saveProductAt(eggProduct, SAVED_AT.plusHours(2));
+
+        listBookmarks(token)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[*].id").value(contains(egg, eggProduct, ramenProduct, ramenItem)))
+                .andExpect(jsonPath("$.data.items[*].type").value(contains("ITEM", "PRODUCT", "PRODUCT", "ITEM")))
+                .andExpect(jsonPath("$.data.items[0].label").value("계란 30구"))
+                .andExpect(jsonPath("$.data.items[0].item.iconKey").value("계란"))
+                .andExpect(jsonPath("$.data.items[0].product").value(nullValue()))
+                .andExpect(jsonPath("$.data.items[0].size.amount").value(30))
+                .andExpect(jsonPath("$.data.items[0].size.unit").value("EA"))
+                .andExpect(jsonPath("$.data.items[0].retired").value(false))
+                .andExpect(jsonPath("$.data.items[0].createdAt").value("2026-12-10T12:00:00+09:00"))
+                .andExpect(jsonPath("$.data.items[1].label").value("계란 등급란 10구"))
+                .andExpect(jsonPath("$.data.items[1].size").value(nullValue()))
+                .andExpect(jsonPath("$.data.items[2].label").value("신라면(5개입) × 2"))
+                .andExpect(jsonPath("$.data.items[2].item.name").value("라면"))
+                .andExpect(jsonPath("$.data.items[2].product.id").value(79))
+                .andExpect(jsonPath("$.data.items[2].size.amount").value(5))
+                .andExpect(jsonPath("$.data.items[2].quantity").value(2))
+                .andExpect(jsonPath("$.data.items[3].label").value("라면 5개"))
+                .andExpect(jsonPath("$.data.nextCursor").value(nullValue()));
+    }
+
+    @Test
+    void pagingNeitherSkipsNorRepeats() throws Exception {
+        int egg30 = addItemId(EGG_30);
+        int egg10 = addItemId(EGG_10);
+        int ramenItem = addItemId(RAMEN_5);
+        int ramenProduct = addProductId("{\"productId\": 79}");
+        int ramenPair = addProductId("{\"productId\": 79, \"quantity\": 2}");
+        int eggProduct = addProductId("{\"productId\": 584}");
+        saveItemAt(egg30, SAVED_AT.plusHours(1));
+        saveItemAt(egg10, SAVED_AT.plusHours(1));
+        saveItemAt(ramenItem, SAVED_AT);
+        saveProductAt(ramenProduct, SAVED_AT.plusHours(1));
+        saveProductAt(ramenPair, SAVED_AT.plusHours(2));
+        saveProductAt(eggProduct, SAVED_AT);
+        List<String> newestFirst = List.of(
+                "PRODUCT:" + ramenPair,
+                "PRODUCT:" + ramenProduct,
+                "ITEM:" + egg10,
+                "ITEM:" + egg30,
+                "PRODUCT:" + eggProduct,
+                "ITEM:" + ramenItem);
+
+        for (int limit : new int[] {1, 2, 4, 6, 100}) {
+            assertThat(listAllPages(limit)).as("limit %d", limit).isEqualTo(newestFirst);
+        }
+    }
+
+    @Test
+    void retiredTargetsStayInTheListMarkedRetired() throws Exception {
+        addItemId(EGG_30);
+        addItemId(RAMEN_5);
+        addProductId("{\"productId\": 79}");
+        addProductId("{\"productId\": 584}");
+
+        dslContext
+                .update(PRODUCT)
+                .set(PRODUCT.RETIRED, true)
+                .where(PRODUCT.ID.eq(79L))
+                .execute();
+        assertThat(retiredByLabel())
+                .containsExactlyInAnyOrderEntriesOf(
+                        Map.of("계란 30구", false, "라면 5개", false, "신라면(5개입)", true, "계란 등급란 10구", false));
+
+        dslContext.update(ITEM).set(ITEM.RETIRED, true).where(ITEM.ID.eq(50L)).execute();
+        assertThat(retiredByLabel())
+                .containsExactlyInAnyOrderEntriesOf(
+                        Map.of("계란 30구", true, "라면 5개", false, "신라면(5개입)", true, "계란 등급란 10구", true));
+
+        dslContext
+                .update(CATEGORY)
+                .set(CATEGORY.RETIRED, true)
+                .where(CATEGORY.ID.eq(6L))
+                .execute();
+        assertThat(retiredByLabel())
+                .containsExactlyInAnyOrderEntriesOf(
+                        Map.of("계란 30구", true, "라면 5개", true, "신라면(5개입)", true, "계란 등급란 10구", true));
+    }
+
+    @Test
+    void emptyListHasNoNextCursor() throws Exception {
+        listBookmarks(token)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items").isEmpty())
+                .andExpect(jsonPath("$.data.nextCursor").value(nullValue()));
+    }
+
+    @Test
+    void brokenCursorOrLimitIsValidationError() throws Exception {
+        mockMvc.perform(withToken(get("/api/v1/bookmarks").param("cursor", "not-a-cursor")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("ERR_VALIDATION"));
+        for (String limit : new String[] {"0", "101"}) {
+            mockMvc.perform(withToken(get("/api/v1/bookmarks").param("limit", limit)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("ERR_VALIDATION"))
+                    .andExpect(jsonPath("$.errors[0].field").value("limit"));
+        }
+    }
+
+    private Map<String, Boolean> retiredByLabel() throws Exception {
+        String responseBody = listBookmarks(token).andReturn().getResponse().getContentAsString();
+        List<String> labels = JsonPath.read(responseBody, "$.data.items[*].label");
+        List<Boolean> retired = JsonPath.read(responseBody, "$.data.items[*].retired");
+        Map<String, Boolean> retiredByLabel = new HashMap<>();
+        for (int i = 0; i < labels.size(); i++) {
+            retiredByLabel.put(labels.get(i), retired.get(i));
+        }
+        return retiredByLabel;
+    }
+
+    private List<String> listAllPages(int limit) throws Exception {
+        List<String> keys = new ArrayList<>();
+        String cursor = null;
+        for (int page = 0; page < 20; page++) {
+            MockHttpServletRequestBuilder request =
+                    withToken(get("/api/v1/bookmarks").param("limit", String.valueOf(limit)));
+            if (cursor != null) {
+                request.param("cursor", cursor);
+            }
+            String responseBody = mockMvc.perform(request)
+                    .andExpect(status().isOk())
+                    .andReturn()
+                    .getResponse()
+                    .getContentAsString();
+            List<String> types = JsonPath.read(responseBody, "$.data.items[*].type");
+            List<Integer> ids = JsonPath.read(responseBody, "$.data.items[*].id");
+            assertThat(types).hasSizeLessThanOrEqualTo(limit);
+            for (int i = 0; i < types.size(); i++) {
+                keys.add(types.get(i) + ":" + ids.get(i));
+            }
+            cursor = JsonPath.read(responseBody, "$.data.nextCursor");
+            if (cursor == null) {
+                return keys;
+            }
+        }
+        return fail("nextCursor가 20페이지가 지나도 끝나지 않는다");
+    }
+
+    private int addItemId(String requestBody) throws Exception {
+        String responseBody = addItem(token, requestBody)
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        return JsonPath.read(responseBody, "$.data.id");
+    }
+
+    private int addProductId(String requestBody) throws Exception {
+        String responseBody = addProduct(token, requestBody)
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        return JsonPath.read(responseBody, "$.data.id");
+    }
+
+    private void saveItemAt(long bookmarkId, LocalDateTime savedAt) {
+        dslContext
+                .update(BOOKMARK_ITEM)
+                .set(BOOKMARK_ITEM.CREATED_AT, savedAt)
+                .where(BOOKMARK_ITEM.ID.eq(bookmarkId))
+                .execute();
+    }
+
+    private void saveProductAt(long bookmarkId, LocalDateTime savedAt) {
+        dslContext
+                .update(BOOKMARK_PRODUCT)
+                .set(BOOKMARK_PRODUCT.CREATED_AT, savedAt)
+                .where(BOOKMARK_PRODUCT.ID.eq(bookmarkId))
+                .execute();
+    }
+
+    private ResultActions listBookmarks(String accessToken) throws Exception {
+        return mockMvc.perform(get("/api/v1/bookmarks").header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken));
+    }
+
+    private MockHttpServletRequestBuilder withToken(MockHttpServletRequestBuilder request) {
+        return request.header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
     }
 
     private void expectInvalid(String requestBody, String field) throws Exception {

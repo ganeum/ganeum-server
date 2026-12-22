@@ -43,6 +43,8 @@ class BookmarkApiTest extends IntegrationTestSupport {
     private static final String EGG_30 = "{\"itemId\": 50, \"size\": {\"amount\": 30, \"unit\": \"EA\"}}";
     private static final String EGG_10 = "{\"itemId\": 50, \"size\": {\"amount\": 10, \"unit\": \"EA\"}}";
     private static final String RAMEN_5 = "{\"itemId\": 115, \"size\": {\"amount\": 5, \"unit\": \"EA\"}}";
+    private static final String SHIN_RAMEN = "{\"productId\": 79}";
+    private static final String GRADED_EGG = "{\"productId\": 584}";
     private static final String ITEMS = "/api/v1/bookmarks/items";
     private static final String PRODUCTS = "/api/v1/bookmarks/products";
 
@@ -314,6 +316,21 @@ class BookmarkApiTest extends IntegrationTestSupport {
     }
 
     @Test
+    void otherAccountDoesNotSeeMyBookmarks() throws Exception {
+        String otherToken = issueGuestToken();
+
+        addItem(token, EGG_30);
+        addItem(otherToken, RAMEN_5);
+        addProduct(token, SHIN_RAMEN);
+        addProduct(otherToken, GRADED_EGG);
+
+        assertThat(labels(token, ITEMS)).containsExactly("계란 30구");
+        assertThat(labels(otherToken, ITEMS)).containsExactly("라면 5개");
+        assertThat(labels(token, PRODUCTS)).containsExactly("신라면(5개입)");
+        assertThat(labels(otherToken, PRODUCTS)).containsExactly("계란 등급란 10구");
+    }
+
+    @Test
     void emptyListHasNoNextCursor() throws Exception {
         for (String path : List.of(ITEMS, PRODUCTS)) {
             listBookmarks(token, path)
@@ -336,6 +353,12 @@ class BookmarkApiTest extends IntegrationTestSupport {
                         .andExpect(jsonPath("$.errors[0].field").value("limit"));
             }
         }
+    }
+
+    private List<String> labels(String accessToken, String path) throws Exception {
+        String responseBody =
+                listBookmarks(accessToken, path).andReturn().getResponse().getContentAsString();
+        return JsonPath.read(responseBody, "$.data.items[*].label");
     }
 
     private Map<String, Boolean> retiredByLabel() throws Exception {

@@ -377,6 +377,22 @@ class BookmarkApiTest extends IntegrationTestSupport {
     }
 
     @Test
+    void otherAccountCannotDeleteMyBookmarks() throws Exception {
+        String otherToken = issueGuestToken();
+        List<String> myBookmarkPaths =
+                List.of(ITEMS + "/" + addItemId(EGG_30), PRODUCTS + "/" + addProductId(SHIN_RAMEN));
+
+        for (String bookmarkPath : myBookmarkPaths) {
+            mockMvc.perform(delete(bookmarkPath).header(HttpHeaders.AUTHORIZATION, "Bearer " + otherToken))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("ERR_FORBIDDEN"));
+        }
+
+        assertThat(labels(token, ITEMS)).containsExactly("계란 30구");
+        assertThat(labels(token, PRODUCTS)).containsExactly("신라면(5개입)");
+    }
+
+    @Test
     void concurrentDeletesOfTheSameBookmarkNeverFail() throws Exception {
         List<String> bookmarkPaths =
                 List.of(ITEMS + "/" + addItemId(EGG_30), PRODUCTS + "/" + addProductId("{\"productId\": 79}"));

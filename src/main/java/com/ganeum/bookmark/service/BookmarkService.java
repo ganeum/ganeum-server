@@ -97,7 +97,7 @@ public class BookmarkService {
         if (!bookmark.isOwnedBy(accountId)) {
             throw new ApiException(ErrorCode.FORBIDDEN);
         }
-        bookmarkItemRepository.delete(bookmark);
+        bookmarkItemRepository.deleteByIdAndAccountId(bookmarkId, accountId);
     }
 
     public void deleteProduct(long accountId, long bookmarkId) {
@@ -106,7 +106,7 @@ public class BookmarkService {
         if (!bookmark.isOwnedBy(accountId)) {
             throw new ApiException(ErrorCode.FORBIDDEN);
         }
-        bookmarkProductRepository.delete(bookmark);
+        bookmarkProductRepository.deleteByIdAndAccountId(bookmarkId, accountId);
     }
 
     // DATETIME(3)이 밀리초 아래를 반올림해서, 미리 잘라야 응답 값과 저장된 값이 같다.

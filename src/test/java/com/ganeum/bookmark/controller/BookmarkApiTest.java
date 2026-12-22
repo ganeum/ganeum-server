@@ -360,6 +360,37 @@ class BookmarkApiTest extends IntegrationTestSupport {
     }
 
     @Test
+    void concurrentDeletesOfTheSameBookmarkNeverFail() throws Exception {
+        List<String> bookmarkPaths =
+                List.of(ITEMS + "/" + addItemId(EGG_30), PRODUCTS + "/" + addProductId("{\"productId\": 79}"));
+
+        for (String bookmarkPath : bookmarkPaths) {
+            int callers = 8;
+            CountDownLatch start = new CountDownLatch(1);
+            try (ExecutorService executor = Executors.newFixedThreadPool(callers)) {
+                List<Future<Integer>> statuses = new ArrayList<>();
+                for (int i = 0; i < callers; i++) {
+                    statuses.add(executor.submit(() -> {
+                        start.await();
+                        return mockMvc.perform(withToken(delete(bookmarkPath)))
+                                .andReturn()
+                                .getResponse()
+                                .getStatus();
+                    }));
+                }
+                start.countDown();
+                List<Integer> receivedStatuses = new ArrayList<>();
+                for (Future<Integer> status : statuses) {
+                    receivedStatuses.add(status.get());
+                }
+                assertThat(receivedStatuses).contains(204).isSubsetOf(204, 404);
+            }
+        }
+        assertThat(dslContext.fetchCount(BOOKMARK_ITEM)).isZero();
+        assertThat(dslContext.fetchCount(BOOKMARK_PRODUCT)).isZero();
+    }
+
+    @Test
     void deleteLooksUpTheIdInThePathsOwnTable() throws Exception {
         int ramenProduct = addProductId("{\"productId\": 79}");
 

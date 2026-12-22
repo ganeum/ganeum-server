@@ -88,7 +88,7 @@ cd ganeum-server
 ./gradlew bootRun
 ```
 
-`compose.yaml`의 MySQL이 함께 실행되고 테이블도 자동으로 만들어집니다. <http://localhost:8080/actuator/health>에서 `UP`이 보이면 준비가 끝난 것입니다.
+`compose.yaml`의 MySQL이 함께 실행되고 테이블도 자동으로 만들어집니다. <http://localhost:8080/actuator/health>에서 `UP`이 보이면 준비가 끝난 것입니다. 로컬 DB는 `127.0.0.1:13306`으로 접속하고, 계정은 `compose.yaml`에 있습니다.
 
 ### API 호출해 보기
 
@@ -102,7 +102,7 @@ TOKEN=$(curl -s -X POST http://localhost:8080/api/v1/auth/guest \
 curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/v1/bookmarks/items
 ```
 
-카탈로그 데이터는 비공개 저장소에서 관리합니다. 데이터를 넣기 전에도 서버는 실행되지만, 카테고리와 품목 목록은 503을 응답하고 검색 결과는 비어 있습니다. 넣는 방법은 [개발 문서](docs/development.md#카탈로그-넣기)에 있습니다.
+카탈로그 데이터는 비공개 저장소에서 관리합니다. 데이터를 넣기 전에도 서버는 실행되지만, 카테고리와 품목 목록은 503을 응답하고 검색 결과는 비어 있습니다.
 
 ### 테스트
 
@@ -127,6 +127,6 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/v1/bookmarks/it
 
 ## 문서
 
-- [개발 문서](docs/development.md): 테스트, DB 접근, 검색, 인증, 배포, 모듈 규칙
+- [AGENTS.md](AGENTS.md): 코드를 쓸 때 지키는 규칙(모듈, DB 접근, 인증, 테스트, 주석)
 
 앱(`ganeum-app`), 카탈로그(`ganeum-catalog`), 인프라(`ganeum-infra`) 저장소는 비공개입니다.

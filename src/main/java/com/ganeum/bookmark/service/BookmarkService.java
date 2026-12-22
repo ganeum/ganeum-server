@@ -2,6 +2,7 @@ package com.ganeum.bookmark.service;
 
 import com.ganeum.bookmark.dto.BookmarkAddResult;
 import com.ganeum.bookmark.dto.BookmarkItemRequest;
+import com.ganeum.bookmark.dto.BookmarkListResponse;
 import com.ganeum.bookmark.dto.BookmarkProductRequest;
 import com.ganeum.bookmark.dto.BookmarkResponse;
 import com.ganeum.bookmark.dto.BookmarkSize;
@@ -10,14 +11,19 @@ import com.ganeum.bookmark.entity.BookmarkItem;
 import com.ganeum.bookmark.entity.BookmarkProduct;
 import com.ganeum.bookmark.repository.command.BookmarkItemRepository;
 import com.ganeum.bookmark.repository.command.BookmarkProductRepository;
+import com.ganeum.bookmark.repository.query.BookmarkItemDetail;
 import com.ganeum.bookmark.repository.query.BookmarkItemTarget;
+import com.ganeum.bookmark.repository.query.BookmarkProductDetail;
 import com.ganeum.bookmark.repository.query.BookmarkProductTarget;
+import com.ganeum.bookmark.repository.query.BookmarkQueryRepository;
 import com.ganeum.bookmark.repository.query.BookmarkTargetQueryRepository;
 import com.ganeum.global.error.ApiException;
 import com.ganeum.global.error.ErrorCode;
+import com.ganeum.global.pagination.IdCursor;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -28,9 +34,26 @@ import org.springframework.stereotype.Service;
 public class BookmarkService {
 
     private final BookmarkTargetQueryRepository bookmarkTargetQueryRepository;
+    private final BookmarkQueryRepository bookmarkQueryRepository;
     private final BookmarkItemRepository bookmarkItemRepository;
     private final BookmarkProductRepository bookmarkProductRepository;
     private final Clock clock;
+
+    public BookmarkListResponse getItems(long accountId, String cursor, int limit) {
+        List<BookmarkResponse> fetchedBookmarks =
+                bookmarkQueryRepository.findItems(accountId, IdCursor.decode(cursor), limit + 1).stream()
+                        .map(BookmarkService::toResponse)
+                        .toList();
+        return toListResponse(fetchedBookmarks, limit);
+    }
+
+    public BookmarkListResponse getProducts(long accountId, String cursor, int limit) {
+        List<BookmarkResponse> fetchedBookmarks =
+                bookmarkQueryRepository.findProducts(accountId, IdCursor.decode(cursor), limit + 1).stream()
+                        .map(BookmarkService::toResponse)
+                        .toList();
+        return toListResponse(fetchedBookmarks, limit);
+    }
 
     public BookmarkAddResult addItem(long accountId, BookmarkItemRequest request) {
         BookmarkItemTarget item = bookmarkTargetQueryRepository
@@ -41,13 +64,13 @@ public class BookmarkService {
         try {
             BookmarkItem saved = bookmarkItemRepository.save(
                     BookmarkItem.create(accountId, item.id(), size.amount(), size.unit(), quantity, now()));
-            return new BookmarkAddResult(true, itemResponse(saved, item));
+            return new BookmarkAddResult(true, toResponse(itemDetail(saved, item)));
         } catch (DataIntegrityViolationException exception) {
             BookmarkItem existing = bookmarkItemRepository
                     .findByAccountIdAndItemIdAndSizeAmountAndSizeUnitAndQuantity(
                             accountId, item.id(), size.amount(), size.unit(), quantity)
                     .orElseThrow(() -> exception);
-            return new BookmarkAddResult(false, itemResponse(existing, item));
+            return new BookmarkAddResult(false, toResponse(itemDetail(existing, item)));
         }
     }
 
@@ -59,12 +82,12 @@ public class BookmarkService {
         try {
             BookmarkProduct saved =
                     bookmarkProductRepository.save(BookmarkProduct.create(accountId, product.id(), quantity, now()));
-            return new BookmarkAddResult(true, productResponse(saved, product));
+            return new BookmarkAddResult(true, toResponse(productDetail(saved, product)));
         } catch (DataIntegrityViolationException exception) {
             BookmarkProduct existing = bookmarkProductRepository
                     .findByAccountIdAndProductIdAndQuantity(accountId, product.id(), quantity)
                     .orElseThrow(() -> exception);
-            return new BookmarkAddResult(false, productResponse(existing, product));
+            return new BookmarkAddResult(false, toResponse(productDetail(existing, product)));
         }
     }
 
@@ -73,42 +96,82 @@ public class BookmarkService {
         return clock.instant().truncatedTo(ChronoUnit.MILLIS);
     }
 
-    private static BookmarkResponse itemResponse(BookmarkItem bookmark, BookmarkItemTarget item) {
+    // 한 개 더 읽어 와서 다음 페이지가 있는지 안다.
+    private static BookmarkListResponse toListResponse(List<BookmarkResponse> fetchedBookmarks, int limit) {
+        if (fetchedBookmarks.size() <= limit) {
+            return new BookmarkListResponse(fetchedBookmarks, null);
+        }
+        List<BookmarkResponse> pageBookmarks = fetchedBookmarks.subList(0, limit);
+        return new BookmarkListResponse(
+                pageBookmarks, IdCursor.encode(pageBookmarks.getLast().id()));
+    }
+
+    private static BookmarkItemDetail itemDetail(BookmarkItem bookmark, BookmarkItemTarget item) {
+        return new BookmarkItemDetail(
+                bookmark.getId(),
+                item.id(),
+                item.name(),
+                item.iconKey(),
+                item.compareUnit(),
+                item.compareLabel(),
+                bookmark.getSizeAmount(),
+                bookmark.getSizeUnit(),
+                bookmark.getQuantity(),
+                false,
+                bookmark.getCreatedAt());
+    }
+
+    private static BookmarkProductDetail productDetail(BookmarkProduct bookmark, BookmarkProductTarget product) {
+        return new BookmarkProductDetail(
+                bookmark.getId(),
+                product.id(),
+                product.name(),
+                product.amount(),
+                product.amountUnit(),
+                product.itemId(),
+                product.itemName(),
+                product.itemIconKey(),
+                bookmark.getQuantity(),
+                false,
+                bookmark.getCreatedAt());
+    }
+
+    private static BookmarkResponse toResponse(BookmarkItemDetail bookmark) {
         return new BookmarkResponse(
                 BookmarkType.ITEM,
-                bookmark.getId(),
+                bookmark.id(),
                 BookmarkLabel.ofItem(
-                        item.name(),
-                        item.compareUnit(),
-                        item.compareLabel(),
-                        bookmark.getSizeAmount(),
-                        bookmark.getSizeUnit(),
-                        bookmark.getQuantity()),
-                new BookmarkResponse.ItemSummary(item.id(), item.name(), item.iconKey()),
+                        bookmark.itemName(),
+                        bookmark.compareUnit(),
+                        bookmark.compareLabel(),
+                        bookmark.sizeAmount(),
+                        bookmark.sizeUnit(),
+                        bookmark.quantity()),
+                new BookmarkResponse.ItemSummary(bookmark.itemId(), bookmark.itemName(), bookmark.itemIconKey()),
                 null,
-                BookmarkSize.of(bookmark.getSizeAmount(), bookmark.getSizeUnit()),
-                bookmark.getQuantity(),
-                false,
-                bookmark.getCreatedAt());
+                BookmarkSize.of(bookmark.sizeAmount(), bookmark.sizeUnit()),
+                bookmark.quantity(),
+                bookmark.retired(),
+                bookmark.createdAt());
     }
 
-    private static BookmarkResponse productResponse(BookmarkProduct bookmark, BookmarkProductTarget product) {
+    private static BookmarkResponse toResponse(BookmarkProductDetail bookmark) {
         return new BookmarkResponse(
                 BookmarkType.PRODUCT,
-                bookmark.getId(),
-                BookmarkLabel.ofProduct(product.name(), bookmark.getQuantity()),
-                new BookmarkResponse.ItemSummary(product.itemId(), product.itemName(), product.itemIconKey()),
-                new BookmarkResponse.ProductSummary(product.id(), product.name()),
-                productSize(product),
-                bookmark.getQuantity(),
-                false,
-                bookmark.getCreatedAt());
+                bookmark.id(),
+                BookmarkLabel.ofProduct(bookmark.productName(), bookmark.quantity()),
+                new BookmarkResponse.ItemSummary(bookmark.itemId(), bookmark.itemName(), bookmark.itemIconKey()),
+                new BookmarkResponse.ProductSummary(bookmark.productId(), bookmark.productName()),
+                productSize(bookmark),
+                bookmark.quantity(),
+                bookmark.retired(),
+                bookmark.createdAt());
     }
 
-    private static BookmarkSize productSize(BookmarkProductTarget product) {
-        if (product.amount() == null) {
+    private static BookmarkSize productSize(BookmarkProductDetail bookmark) {
+        if (bookmark.amount() == null) {
             return null;
         }
-        return BookmarkSize.of(product.amount(), product.amountUnit());
+        return BookmarkSize.of(bookmark.amount(), bookmark.amountUnit());
     }
 }

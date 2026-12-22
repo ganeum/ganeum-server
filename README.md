@@ -2,7 +2,7 @@
 
 가늠 앱(`ganeum-app`)이 부르는 서버예요. Spring Boot 4.2, Java 25를 써요.
 
-설계 문서는 Notion [GANEUM](https://app.notion.com/p/3b62a759d91881989310c773566a1bbe)에 있고, 구현 순서는 [개발 마일스톤](https://app.notion.com/p/4282a759d91881968ce4c4e09eb3850b)을 따라요.
+설계 문서는 Obsidian 보관소의 `~/Desktop/Second Brain/가늠/` 폴더에 있고(첫 화면은 `GANEUM.md`), 구현 순서는 「개발 마일스톤」 노트를 따라요. Notion GANEUM은 옮기기 전 문서를 읽기 전용으로 남겨 둔 것이라 고치지 않아요.
 
 ## 로컬에서 실행
 
@@ -45,7 +45,7 @@ Docker가 켜져 있어야 해요. `bootRun`이 `compose.yaml`의 MySQL 8.4를 �
 
 - 품목, 별칭, 상품명을 Lucene 인덱스로 서버 메모리에 둬요. 검색과 인덱스 교체는 `catalog/service/CatalogSearchService`, Lucene 인덱스 한 벌과 검색 로직은 `catalog/search/SearchIndexSnapshot`이에요. 원본은 DB예요.
 - 서버가 뜰 때 만들고, 1분마다 최신 카탈로그 버전(`catalog_version`)이 바뀌었는지 보고 다시 만들어요. 서버가 여러 대여도 각자 DB에서 만들어서 1분 안에 같아져요.
-- 이름에서 공백과 기호를 뺀 뒤 두 글자 조각과 한 글자 조각으로 나눠 찾고(BM25), 이름이나 별칭이 검색어와 똑같으면 앞에 둬요. 결과 모양은 Notion 「일반 검색(CAT-03)」의 items예요.
+- 이름에서 공백과 기호를 뺀 뒤 두 글자 조각과 한 글자 조각으로 나눠 찾고(BM25), 이름이나 별칭이 검색어와 똑같으면 앞에 둬요. 결과 모양은 「일반 검색(CAT-03)」 문서의 items예요.
 - **API:** `GET /api/v1/search`(CAT-03)가 `CatalogSearchService`를 불러요. 가느미의 `search_catalog` 도구도 같은 결과를 써요.
 - **평가:** `CatalogSearchEvaluationTest`가 실제 카탈로그(`src/test/resources/catalog-8e47df3`)에서 평가 세트(`search/eval-set.tsv`)로 상위 20개 재현율과 1위 비율을 재요. 기준 아래로 내려가면 실패해요. 검색을 고치면 이 숫자부터 봐요.
 

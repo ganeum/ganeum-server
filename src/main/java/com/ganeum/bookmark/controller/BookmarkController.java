@@ -13,7 +13,9 @@ import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -54,6 +56,18 @@ public class BookmarkController {
     public ResponseEntity<BookmarkResponse> addProduct(
             @AuthenticationPrincipal LoginAccount account, @Valid @RequestBody BookmarkProductRequest request) {
         return respond(bookmarkService.addProduct(account.accountId(), request));
+    }
+
+    @DeleteMapping("/items/{id}")
+    public ResponseEntity<Void> deleteItem(@AuthenticationPrincipal LoginAccount account, @PathVariable long id) {
+        bookmarkService.deleteItem(account.accountId(), id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/products/{id}")
+    public ResponseEntity<Void> deleteProduct(@AuthenticationPrincipal LoginAccount account, @PathVariable long id) {
+        bookmarkService.deleteProduct(account.accountId(), id);
+        return ResponseEntity.noContent().build();
     }
 
     private static ResponseEntity<BookmarkResponse> respond(BookmarkAddResult result) {

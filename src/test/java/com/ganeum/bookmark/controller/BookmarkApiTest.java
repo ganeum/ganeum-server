@@ -10,8 +10,10 @@ import static org.assertj.core.api.Assertions.fail;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.nullValue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -353,6 +355,87 @@ class BookmarkApiTest extends IntegrationTestSupport {
                         .andExpect(jsonPath("$.errors[0].field").value("limit"));
             }
         }
+    }
+
+    @Test
+    void deleteRemovesOnlyThatBookmark() throws Exception {
+        int egg = addItemId(EGG_30);
+        int ramen = addItemId(RAMEN_5);
+        int ramenProduct = addProductId("{\"productId\": 79}");
+
+        mockMvc.perform(withToken(delete("/api/v1/bookmarks/items/" + egg)))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+        mockMvc.perform(withToken(delete("/api/v1/bookmarks/products/" + ramenProduct)))
+                .andExpect(status().isNoContent());
+
+        listBookmarks(token, ITEMS).andExpect(jsonPath("$.data.items[*].id").value(contains(ramen)));
+        listBookmarks(token, PRODUCTS).andExpect(jsonPath("$.data.items").isEmpty());
+        mockMvc.perform(withToken(delete("/api/v1/bookmarks/items/" + egg)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("ERR_NOT_FOUND"));
+    }
+
+    @Test
+    void otherAccountCannotDeleteMyBookmarks() throws Exception {
+        String otherToken = issueGuestToken();
+        List<String> myBookmarkPaths =
+                List.of(ITEMS + "/" + addItemId(EGG_30), PRODUCTS + "/" + addProductId(SHIN_RAMEN));
+
+        for (String bookmarkPath : myBookmarkPaths) {
+            mockMvc.perform(delete(bookmarkPath).header(HttpHeaders.AUTHORIZATION, "Bearer " + otherToken))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("ERR_FORBIDDEN"));
+        }
+
+        assertThat(labels(token, ITEMS)).containsExactly("계란 30구");
+        assertThat(labels(token, PRODUCTS)).containsExactly("신라면(5개입)");
+    }
+
+    @Test
+    void concurrentDeletesOfTheSameBookmarkNeverFail() throws Exception {
+        List<String> bookmarkPaths =
+                List.of(ITEMS + "/" + addItemId(EGG_30), PRODUCTS + "/" + addProductId("{\"productId\": 79}"));
+
+        for (String bookmarkPath : bookmarkPaths) {
+            int callers = 8;
+            CountDownLatch start = new CountDownLatch(1);
+            try (ExecutorService executor = Executors.newFixedThreadPool(callers)) {
+                List<Future<Integer>> statuses = new ArrayList<>();
+                for (int i = 0; i < callers; i++) {
+                    statuses.add(executor.submit(() -> {
+                        start.await();
+                        return mockMvc.perform(withToken(delete(bookmarkPath)))
+                                .andReturn()
+                                .getResponse()
+                                .getStatus();
+                    }));
+                }
+                start.countDown();
+                List<Integer> receivedStatuses = new ArrayList<>();
+                for (Future<Integer> status : statuses) {
+                    receivedStatuses.add(status.get());
+                }
+                assertThat(receivedStatuses).contains(204).isSubsetOf(204, 404);
+            }
+        }
+        assertThat(dslContext.fetchCount(BOOKMARK_ITEM)).isZero();
+        assertThat(dslContext.fetchCount(BOOKMARK_PRODUCT)).isZero();
+    }
+
+    @Test
+    void deleteLooksUpTheIdInThePathsOwnTable() throws Exception {
+        int ramenProduct = addProductId("{\"productId\": 79}");
+
+        mockMvc.perform(withToken(delete("/api/v1/bookmarks/items/" + ramenProduct)))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(withToken(delete("/api/v1/bookmarks/products/" + (ramenProduct + 1))))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(withToken(delete("/api/v1/bookmarks/products/abc")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("ERR_VALIDATION"));
+
+        assertThat(dslContext.fetchCount(BOOKMARK_PRODUCT)).isEqualTo(1);
     }
 
     private List<String> labels(String accessToken, String path) throws Exception {

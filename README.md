@@ -1,94 +1,132 @@
-# ganeum-server
+# 가늠 서버
 
-가늠 앱(`ganeum-app`)이 부르는 서버예요. Spring Boot 4.2, Java 25를 써요.
+[![CI](https://github.com/ganeum/ganeum-server/actions/workflows/ci.yml/badge.svg)](https://github.com/ganeum/ganeum-server/actions/workflows/ci.yml)
 
-설계 문서는 Obsidian 보관소의 `~/Desktop/Second Brain/가늠/` 폴더에 있고(첫 화면은 `GANEUM.md`), 구현 순서는 「개발 마일스톤」 노트를 따라요. Notion GANEUM은 옮기기 전 문서를 읽기 전용으로 남겨 둔 것이라 고치지 않아요.
+장을 볼 때 「지금 이 가격에 사도 괜찮을까?」를 알려 주는 앱, **가늠**의 백엔드 서버입니다.
 
-## 로컬에서 실행
+## 가늠이란
 
-Docker가 켜져 있어야 해요. `bootRun`이 `compose.yaml`의 MySQL 8.4를 띄우고 접속 정보도 거기서 읽어요. 테스트는 Testcontainers로 MySQL을 따로 띄워요.
+가늠은 매장에서 본 가격을 시세와 비교해 싼지, 보통인지, 비싼지 알려 주고, 어떤 자료를 근거로 판단했는지 함께 보여 주는 모바일 앱입니다. 비교에는 한국소비자원의 참가격, 농산물유통정보(KAMIS) 같은 공공 가격 데이터를 씁니다.
 
-```bash
-./gradlew bootRun   # http://localhost:8080/actuator/health
-./gradlew build     # 컴파일 + 테스트
+이 저장소는 앱이 사용하는 API와 데이터를 맡습니다. 지금은 가격 판단에 필요한 카탈로그와 계정, 북마크까지 만들었고, 가격 수집과 판정은 개발할 예정입니다.
+
+## 주요 기능
+
+### 지금 제공하는 기능
+
+- **비회원 인증:** 가입하지 않아도 토큰을 받아 앱을 쓸 수 있습니다.
+- **카탈로그 조회:** 물건을 카테고리 > 품목 > 상품으로 나누고(예: 가공식품 > 라면 > 신라면 5개입), 카테고리와 품목 목록을 제공합니다.
+- **카탈로그 검색:** 품목, 별칭, 상품명을 글자 조각으로 찾습니다. 외부 검색 서버 없이 Lucene 인덱스를 서버 메모리에 둡니다.
+- **북마크:** 자주 찾는 품목과 상품을 저장하고 조회하고 삭제합니다. 다른 계정의 북마크는 볼 수도 지울 수도 없습니다.
+
+### 개발할 기능
+
+- 카카오, Google, Apple 회원 로그인
+- 공공 가격 데이터 수집과 기준가 계산
+- 입력한 가격의 판정과 근거 제공
+- 구매 기록과 아낀 금액 집계
+- 대화로 가격을 물어보는 도우미 「가느미」
+
+진행 상황은 [마일스톤](https://github.com/ganeum/ganeum-server/milestones)에서 볼 수 있습니다.
+
+## 기술 스택
+
+| 구분 | 기술 |
+| --- | --- |
+| 언어와 프레임워크 | Java 25, Spring Boot 4.2, Spring Security, Spring Modulith |
+| 데이터베이스 | MySQL 8.4, Flyway |
+| 데이터 접근 | Spring Data JPA(저장과 수정), jOOQ(조회) |
+| 검색 | Apache Lucene |
+| 테스트 | JUnit, Testcontainers, ArchUnit |
+| 배포 | Docker, GitHub Actions, AWS ECS Fargate, Amazon RDS |
+
+## 아키텍처
+
+```mermaid
+flowchart LR
+    App["가늠 앱"] -->|HTTPS| ALB
+
+    subgraph AWS
+        ALB["로드 밸런서"] --> Server
+        subgraph Server["가늠 서버 (ECS Fargate)"]
+            API["API"] --> Search["Lucene 검색 인덱스"]
+        end
+        Server --> DB[("MySQL (RDS)")]
+    end
+
+    GitHub["GitHub Actions"] -->|main 머지 시 배포| Server
 ```
 
-로컬 DB에 직접 접속하려면 `127.0.0.1:13306`, DB 이름과 사용자, 비밀번호는 `compose.yaml`에 있어요.
+카탈로그의 원본은 MySQL입니다. 서버는 시작할 때 카탈로그를 읽어 검색 인덱스를 만들고, 1분마다 카탈로그가 바뀌었는지 확인해 다시 만듭니다.
 
-### 카탈로그 넣기
+### 모듈
 
-카탈로그(카테고리, 품목, 상품, 별칭, 원천 코드)의 원본은 서버 DB예요. DB를 새로 만들었을 때 한 번만, [ganeum-catalog](https://github.com/ganeum/ganeum-catalog)의 `scripts/export_sql.py`로 만든 SQL을 넣어요. 방법은 ganeum-catalog README의 「서버 DB에 카탈로그 넣기」에 있어요. 서버 코드에는 이 일을 하는 코드를 두지 않아요.
+서버 하나를 도메인별 모듈로 나눈 모듈러 모놀리스입니다. 모듈 사이의 참조 규칙은 테스트로 검사합니다.
 
-## 테스트
-
-- 서버 전체를 띄우는 테스트는 `IntegrationTestSupport`를 상속해요. `mockMvc`와 `dslContext`도 여기서 받아 써요. 모든 통합 테스트가 같은 설정을 쓰면 스프링 컨텍스트가 캐시되어 MySQL 컨테이너가 한 번만 떠요. 테스트 클래스에 `@MockitoBean`처럼 설정을 바꾸는 것을 더하면 컨텍스트와 컨테이너가 하나 더 생겨서 느려져요.
-- 컨트롤러 하나만 볼 때는 `@WebMvcTest`를 써요. DB를 띄우지 않아서 빨라요.
-- 입력만으로 결과가 정해지는 코드(cursor, 검색어 정리, 검색 인덱스, 앞으로의 label 만들기와 판정 계산)는 스프링 없이 객체를 직접 만들어 단위 테스트해요. 제약, 쿼리, 트랜잭션처럼 DB가 보장하는 것은 통합 테스트로 봐요.
-- **테스트 데이터:** 문자열 SQL을 쓰지 않아요. 엔티티가 없는 테이블(카탈로그 등)은 jOOQ(`dslContext.insertInto(ITEM, …)`)로, 엔티티가 있으면 JPA 리포지토리로 넣어요. 칼럼 이름이나 타입이 틀리면 컴파일에서 잡혀요.
-- **테스트 사이 데이터 정리:** 테스트마다 시작 전에 jOOQ 생성 코드에 있는 모든 테이블을 비워요(`flyway_schema_history`는 생성 코드에 없어요). `IntegrationTestSupport`의 `@BeforeEach`가 해요.
-  - `@Transactional` 롤백은 쓰지 않아요. 테스트가 트랜잭션 안에서 돌면 실제 요청에서는 나는 `LazyInitializationException`(`open-in-view: false`)이나 커밋 시점의 제약 위반을 테스트가 놓쳐요.
-- 실제 DB와 같은 MySQL 8.4로 테스트해요. H2는 MySQL과 SQL 문법, 타입, 제약이 달라서, H2에서 통과해도 MySQL에서 실패할 수 있어요.
-
-## DB 접근
-
-스키마는 Flyway(`src/main/resources/db/migration`)가 관리해요. 읽기와 쓰기는 도구를 나눠요(12-09 결정).
-
-| 하는 일 | 도구 | 둘 곳 |
+| 모듈 | 맡는 일 | 상태 |
 | --- | --- | --- |
-| API 응답용 조회(목록, 상세, 집계, 검색) | jOOQ | `repository/query/XxxQueryRepository`, 응답 DTO로 바로 받아요 |
-| 엔티티를 읽어 고치고 저장하기, 그 전의 `findById` 같은 단순 조회 | JPA | `repository/command/XxxRepository`(Spring Data) |
+| `account` | 계정, 토큰, 인증 | 비회원까지 구현 |
+| `catalog` | 카테고리, 품목, 상품, 검색 | 구현 |
+| `bookmark` | 품목 북마크와 상품 북마크 | 구현 |
+| `source` | 가격 원본 수집과 기준가 계산 | 예정 |
+| `pricecheck` | 가격 판정 | 예정 |
+| `ganeumi` | 가느미 대화 | 예정 |
+| `global` | 응답과 오류 형식, 페이지 cursor 같은 공통 코드 | 구현 |
 
-- **jOOQ 코드 생성:** `./gradlew build`가 `generateJooqClasses`를 먼저 돌려요. MySQL 8.4 컨테이너에 Flyway 마이그레이션을 적용하고, 그 스키마로 `build/generated-jooq`의 `com.ganeum.global.jooq`(테이블과 칼럼 클래스)를 만들어요. 마이그레이션 파일이 바뀌지 않으면 다시 만들지 않아요. Docker가 필요해요.
-- **같은 트랜잭션:** jOOQ와 JPA는 같은 커넥션과 트랜잭션을 써요. 다만 JPA가 아직 DB에 보내지 않은 변경(저장 지연)은 jOOQ에 보이지 않아요. 같은 트랜잭션에서 JPA로 바꾼 뒤 jOOQ로 읽어야 하면 먼저 `entityManager.flush()`를 불러요(`JpaJooqTransactionTest`).
+## 시작하기
 
-## 카탈로그 검색
+### 필요한 것
 
-- 품목, 별칭, 상품명을 Lucene 인덱스로 서버 메모리에 둬요. 검색과 인덱스 교체는 `catalog/service/CatalogSearchService`, Lucene 인덱스 한 벌과 검색 로직은 `catalog/search/SearchIndexSnapshot`이에요. 원본은 DB예요.
-- 서버가 뜰 때 만들고, 1분마다 최신 카탈로그 버전(`catalog_version`)이 바뀌었는지 보고 다시 만들어요. 서버가 여러 대여도 각자 DB에서 만들어서 1분 안에 같아져요.
-- 이름에서 공백과 기호를 뺀 뒤 두 글자 조각과 한 글자 조각으로 나눠 찾고(BM25), 이름이나 별칭이 검색어와 똑같으면 앞에 둬요. 결과 모양은 「일반 검색(CAT-03)」 문서의 items예요.
-- **API:** `GET /api/v1/search`(CAT-03)가 `CatalogSearchService`를 불러요. 가느미의 `search_catalog` 도구도 같은 결과를 써요.
-- **평가:** `CatalogSearchEvaluationTest`가 실제 카탈로그(`src/test/resources/catalog-8e47df3`)에서 평가 세트(`search/eval-set.tsv`)로 상위 20개 재현율과 1위 비율을 재요. 기준 아래로 내려가면 실패해요. 검색을 고치면 이 숫자부터 봐요.
+- JDK 25
+- Docker: 로컬 MySQL, jOOQ 코드 생성, 통합 테스트에 씁니다.
 
-## 인증
+### 실행
 
-- 요청은 `Authorization: Bearer <토큰>` 헤더로 보내요. 비회원 토큰(`gst_…`)은 `POST /api/v1/auth/guest`로 받아요.
-- `/api/v1/auth/**`와 `/actuator/health`만 토큰 없이 부를 수 있어요. 나머지는 토큰이 없거나 틀리거나 만료되면 401 `ERR_UNAUTHENTICATED`예요.
-- 회원 전용 API(`/api/v1/users/**` 등)에 비회원 토큰을 보내면 403 `ERR_FORBIDDEN`이에요. 회원 전용 API를 만들면 `SecurityConfig`의 회원 전용 목록에 더해요.
-- 컨트롤러는 `@AuthenticationPrincipal LoginAccount account`로 지금 요청한 계정(id, GUEST 또는 MEMBER)을 받아요.
-- 401과 403은 Spring Security 필터에서 나서 `@RestControllerAdvice`가 바로 잡지 못해요. 그래서 `SecurityErrorHandler`가 예외를 MVC 예외 처리기(`HandlerExceptionResolver`)로 넘기고, `GlobalExceptionHandler`가 다른 오류와 같은 ProblemDetail로 응답해요.
+```bash
+git clone https://github.com/ganeum/ganeum-server.git
+cd ganeum-server
+./gradlew bootRun
+```
 
-## 배포
+`compose.yaml`의 MySQL이 함께 실행되고 테이블도 자동으로 만들어집니다. <http://localhost:8080/actuator/health>에서 `UP`이 보이면 준비가 끝난 것입니다. 로컬 DB는 `127.0.0.1:13306`으로 접속하고, 계정은 `compose.yaml`에 있습니다.
 
-- 인프라(ECS Fargate, RDS, 도메인)는 [ganeum-infra](https://github.com/ganeum/ganeum-infra)의 Terraform으로 관리해요. 운영 환경은 그 README를 봐요.
-- `main`에 머지되어 CI가 통과하면 `Deploy` 워크플로가 jar를 만들고, ARM64 이미지를 ECR에 올리고, ECS 서비스를 롤링으로 갱신해요. AWS 권한은 OIDC로 받아서 저장소에 접근 키를 두지 않아요. Actions 화면에서 손으로 실행할 수도 있어요.
-- 운영 DB 접속 정보는 태스크 정의가 환경 변수(`SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`)로 넣어요. 비밀번호는 Secrets Manager에 있어요. 그래서 `application.yml`에는 DB 설정을 두지 않아요.
-- jOOQ 코드 생성에 Docker가 필요해서 jar는 이미지 밖에서 만들고, `Dockerfile`은 그 jar를 복사만 해요.
+### API 호출해 보기
 
-## 패키지
+비회원 토큰을 받아서 요청의 `Authorization` 헤더에 넣습니다. 아래 예시는 `jq`를 사용합니다.
 
-`com.ganeum` 바로 아래 패키지 하나가 Spring Modulith 모듈 하나예요. 각 모듈이 맡는 일은 그 패키지의 `package-info.java`에 적어 뒀어요.
+```bash
+TOKEN=$(curl -s -X POST http://localhost:8080/api/v1/auth/guest \
+  -H "Content-Type: application/json" \
+  -d "{\"deviceId\": \"$(uuidgen)\"}" | jq -r .data.guestToken)
 
-| 모듈 | 도메인 | 안에 둔 하위 패키지 |
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/v1/bookmarks/items
+```
+
+카탈로그 데이터는 비공개 저장소에서 관리합니다. 데이터를 넣기 전에도 서버는 실행되지만, 카테고리와 품목 목록은 503을 응답하고 검색 결과는 비어 있습니다.
+
+### 테스트
+
+```bash
+./gradlew build
+```
+
+## API
+
+| 메서드 | 경로 | 설명 |
 | --- | --- | --- |
-| `account` | 계정 | |
-| `catalog` | 카탈로그 | `search`(글자 조각 검색) |
-| `source` | 가격 원본과 기준가 계산 | `online`(온라인 가격 배치) |
-| `pricecheck` | 판정 | `judgment`(판정 규칙) |
-| `bookmark` | 북마크 | |
-| `ganeumi` | 가느미 | |
-| `global` | 공유: 응답 감싸기, 오류 응답, JSON 시각 형식, 페이지 cursor, jOOQ 생성 코드 | 모두 공개(OPEN) |
+| POST | `/api/v1/auth/guest` | 비회원 토큰 발급 |
+| GET | `/api/v1/categories` | 카테고리 목록 |
+| GET | `/api/v1/items` | 품목 목록 |
+| GET | `/api/v1/search` | 품목과 상품 검색 |
+| GET, POST | `/api/v1/bookmarks/items` | 품목 북마크 목록, 추가 |
+| DELETE | `/api/v1/bookmarks/items/{id}` | 품목 북마크 삭제 |
+| GET, POST | `/api/v1/bookmarks/products` | 상품 북마크 목록, 추가 |
+| DELETE | `/api/v1/bookmarks/products/{id}` | 상품 북마크 삭제 |
 
-### 모듈 사이 규칙 (`ModularityTest`, Spring Modulith)
+비회원 토큰 발급을 빼고 모두 토큰이 필요합니다. 성공 응답은 `{ "success": true, "data": ... }` 형식이고, 삭제는 본문 없이 204를 응답합니다.
 
-- 다른 모듈에는 모듈 최상위 패키지에 둔 것만 공개돼요(예: `com.ganeum.account.AccountApi`). `entity`, `repository`, `service`, `controller` 같은 하위 패키지는 그 모듈 안에서만 써요.
-- 모듈끼리 서로 참조하는 순환은 안 돼요.
-- `global`은 OPEN 모듈이라 하위 패키지까지 모두 공개돼요.
+## 문서
 
-### 모듈 안 규칙 (`ArchitectureTest`, ArchUnit)
+- [AGENTS.md](AGENTS.md): 코드를 쓸 때 지키는 규칙(모듈, DB 접근, 인증, 테스트, 주석)
 
-모듈 안은 `controller`, `service`, `repository`, `entity`, `dto`로 나눠요.
-
-- `global`은 도메인 모듈을 참조하지 않아요. Modulith는 상대 모듈이 공개한 것을 쓰는 참조는 막지 않아서 ArchUnit으로 따로 막아요.
-- 참조는 controller → service → repository 한 방향이에요. 컨트롤러는 리포지토리와 엔티티를 직접 쓰지 않아요.
-- `@RestController`는 `controller`, `@Service`는 `service`, `@Entity`는 `entity` 패키지에 둬요.
-- JPA 리포지토리 인터페이스는 `repository/command`에 두고, `DSLContext`(jOOQ)는 `repository/query`의 클래스만 써요.
+앱(`ganeum-app`), 카탈로그(`ganeum-catalog`), 인프라(`ganeum-infra`) 저장소는 비공개입니다.

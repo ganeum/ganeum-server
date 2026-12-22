@@ -34,7 +34,7 @@ public class BookmarkController {
     public ResponseEntity<BookmarkListResponse> getItems(
             @AuthenticationPrincipal LoginAccount account,
             @RequestParam(required = false) String cursor,
-            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int limit) {
+            @RequestParam(defaultValue = "10") @Min(1) @Max(100) int limit) {
         return ResponseEntity.ok(bookmarkService.getItems(account.accountId(), cursor, limit));
     }
 
@@ -42,7 +42,7 @@ public class BookmarkController {
     public ResponseEntity<BookmarkListResponse> getProducts(
             @AuthenticationPrincipal LoginAccount account,
             @RequestParam(required = false) String cursor,
-            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int limit) {
+            @RequestParam(defaultValue = "10") @Min(1) @Max(100) int limit) {
         return ResponseEntity.ok(bookmarkService.getProducts(account.accountId(), cursor, limit));
     }
 

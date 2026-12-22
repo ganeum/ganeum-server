@@ -1,7 +1,6 @@
 package com.ganeum.bookmark.service;
 
 import com.ganeum.bookmark.dto.BookmarkAddResult;
-import com.ganeum.bookmark.dto.BookmarkCursor;
 import com.ganeum.bookmark.dto.BookmarkItemRequest;
 import com.ganeum.bookmark.dto.BookmarkListResponse;
 import com.ganeum.bookmark.dto.BookmarkProductRequest;
@@ -12,13 +11,15 @@ import com.ganeum.bookmark.entity.BookmarkItem;
 import com.ganeum.bookmark.entity.BookmarkProduct;
 import com.ganeum.bookmark.repository.command.BookmarkItemRepository;
 import com.ganeum.bookmark.repository.command.BookmarkProductRepository;
-import com.ganeum.bookmark.repository.query.BookmarkDetail;
+import com.ganeum.bookmark.repository.query.BookmarkItemDetail;
 import com.ganeum.bookmark.repository.query.BookmarkItemTarget;
+import com.ganeum.bookmark.repository.query.BookmarkProductDetail;
 import com.ganeum.bookmark.repository.query.BookmarkProductTarget;
 import com.ganeum.bookmark.repository.query.BookmarkQueryRepository;
 import com.ganeum.bookmark.repository.query.BookmarkTargetQueryRepository;
 import com.ganeum.global.error.ApiException;
 import com.ganeum.global.error.ErrorCode;
+import com.ganeum.global.pagination.IdCursor;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -38,18 +39,20 @@ public class BookmarkService {
     private final BookmarkProductRepository bookmarkProductRepository;
     private final Clock clock;
 
-    // 한 개 더 읽어서 다음 페이지가 있는지 안다.
-    public BookmarkListResponse getBookmarks(long accountId, String cursor, int limit) {
-        List<BookmarkDetail> fetchedBookmarks =
-                bookmarkQueryRepository.findPage(accountId, BookmarkCursor.decode(cursor), limit + 1);
-        if (fetchedBookmarks.size() <= limit) {
-            return new BookmarkListResponse(toResponses(fetchedBookmarks), null);
-        }
-        List<BookmarkDetail> pageBookmarks = fetchedBookmarks.subList(0, limit);
-        BookmarkDetail lastBookmark = pageBookmarks.getLast();
-        BookmarkCursor nextCursor =
-                new BookmarkCursor(lastBookmark.createdAt(), lastBookmark.type(), lastBookmark.id());
-        return new BookmarkListResponse(toResponses(pageBookmarks), nextCursor.encode());
+    public BookmarkListResponse getItems(long accountId, String cursor, int limit) {
+        List<BookmarkResponse> fetchedBookmarks =
+                bookmarkQueryRepository.findItems(accountId, IdCursor.decode(cursor), limit + 1).stream()
+                        .map(BookmarkService::toResponse)
+                        .toList();
+        return toListResponse(fetchedBookmarks, limit);
+    }
+
+    public BookmarkListResponse getProducts(long accountId, String cursor, int limit) {
+        List<BookmarkResponse> fetchedBookmarks =
+                bookmarkQueryRepository.findProducts(accountId, IdCursor.decode(cursor), limit + 1).stream()
+                        .map(BookmarkService::toResponse)
+                        .toList();
+        return toListResponse(fetchedBookmarks, limit);
     }
 
     public BookmarkAddResult addItem(long accountId, BookmarkItemRequest request) {
@@ -93,17 +96,24 @@ public class BookmarkService {
         return clock.instant().truncatedTo(ChronoUnit.MILLIS);
     }
 
-    private static BookmarkDetail itemDetail(BookmarkItem bookmark, BookmarkItemTarget item) {
-        return new BookmarkDetail(
-                BookmarkType.ITEM,
+    // 한 개 더 읽어 와서 다음 페이지가 있는지 안다.
+    private static BookmarkListResponse toListResponse(List<BookmarkResponse> fetchedBookmarks, int limit) {
+        if (fetchedBookmarks.size() <= limit) {
+            return new BookmarkListResponse(fetchedBookmarks, null);
+        }
+        List<BookmarkResponse> pageBookmarks = fetchedBookmarks.subList(0, limit);
+        return new BookmarkListResponse(
+                pageBookmarks, IdCursor.encode(pageBookmarks.getLast().id()));
+    }
+
+    private static BookmarkItemDetail itemDetail(BookmarkItem bookmark, BookmarkItemTarget item) {
+        return new BookmarkItemDetail(
                 bookmark.getId(),
                 item.id(),
                 item.name(),
                 item.iconKey(),
                 item.compareUnit(),
                 item.compareLabel(),
-                null,
-                null,
                 bookmark.getSizeAmount(),
                 bookmark.getSizeUnit(),
                 bookmark.getQuantity(),
@@ -111,54 +121,46 @@ public class BookmarkService {
                 bookmark.getCreatedAt());
     }
 
-    private static BookmarkDetail productDetail(BookmarkProduct bookmark, BookmarkProductTarget product) {
-        return new BookmarkDetail(
-                BookmarkType.PRODUCT,
+    private static BookmarkProductDetail productDetail(BookmarkProduct bookmark, BookmarkProductTarget product) {
+        return new BookmarkProductDetail(
                 bookmark.getId(),
-                product.itemId(),
-                product.itemName(),
-                product.itemIconKey(),
-                null,
-                null,
                 product.id(),
                 product.name(),
                 product.amount(),
                 product.amountUnit(),
+                product.itemId(),
+                product.itemName(),
+                product.itemIconKey(),
                 bookmark.getQuantity(),
                 false,
                 bookmark.getCreatedAt());
     }
 
-    private static List<BookmarkResponse> toResponses(List<BookmarkDetail> bookmarks) {
-        return bookmarks.stream().map(BookmarkService::toResponse).toList();
+    private static BookmarkResponse toResponse(BookmarkItemDetail bookmark) {
+        return new BookmarkResponse(
+                BookmarkType.ITEM,
+                bookmark.id(),
+                BookmarkLabel.ofItem(
+                        bookmark.itemName(),
+                        bookmark.compareUnit(),
+                        bookmark.compareLabel(),
+                        bookmark.sizeAmount(),
+                        bookmark.sizeUnit(),
+                        bookmark.quantity()),
+                new BookmarkResponse.ItemSummary(bookmark.itemId(), bookmark.itemName(), bookmark.itemIconKey()),
+                null,
+                BookmarkSize.of(bookmark.sizeAmount(), bookmark.sizeUnit()),
+                bookmark.quantity(),
+                bookmark.retired(),
+                bookmark.createdAt());
     }
 
-    private static BookmarkResponse toResponse(BookmarkDetail bookmark) {
-        BookmarkResponse.ItemSummary item =
-                new BookmarkResponse.ItemSummary(bookmark.itemId(), bookmark.itemName(), bookmark.itemIconKey());
-        if (bookmark.type() == BookmarkType.ITEM) {
-            return new BookmarkResponse(
-                    BookmarkType.ITEM,
-                    bookmark.id(),
-                    BookmarkLabel.ofItem(
-                            bookmark.itemName(),
-                            bookmark.compareUnit(),
-                            bookmark.compareLabel(),
-                            bookmark.sizeAmount(),
-                            bookmark.sizeUnit(),
-                            bookmark.quantity()),
-                    item,
-                    null,
-                    BookmarkSize.of(bookmark.sizeAmount(), bookmark.sizeUnit()),
-                    bookmark.quantity(),
-                    bookmark.retired(),
-                    bookmark.createdAt());
-        }
+    private static BookmarkResponse toResponse(BookmarkProductDetail bookmark) {
         return new BookmarkResponse(
                 BookmarkType.PRODUCT,
                 bookmark.id(),
                 BookmarkLabel.ofProduct(bookmark.productName(), bookmark.quantity()),
-                item,
+                new BookmarkResponse.ItemSummary(bookmark.itemId(), bookmark.itemName(), bookmark.itemIconKey()),
                 new BookmarkResponse.ProductSummary(bookmark.productId(), bookmark.productName()),
                 productSize(bookmark),
                 bookmark.quantity(),
@@ -166,10 +168,10 @@ public class BookmarkService {
                 bookmark.createdAt());
     }
 
-    private static BookmarkSize productSize(BookmarkDetail bookmark) {
-        if (bookmark.sizeAmount() == null) {
+    private static BookmarkSize productSize(BookmarkProductDetail bookmark) {
+        if (bookmark.amount() == null) {
             return null;
         }
-        return BookmarkSize.of(bookmark.sizeAmount(), bookmark.sizeUnit());
+        return BookmarkSize.of(bookmark.amount(), bookmark.amountUnit());
     }
 }

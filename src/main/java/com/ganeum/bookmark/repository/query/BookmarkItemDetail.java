@@ -1,19 +1,15 @@
 package com.ganeum.bookmark.repository.query;
 
-import com.ganeum.bookmark.dto.BookmarkType;
 import java.math.BigDecimal;
 import java.time.Instant;
 
-public record BookmarkDetail(
-        BookmarkType type,
+public record BookmarkItemDetail(
         long id,
         long itemId,
         String itemName,
         String itemIconKey,
         String compareUnit,
         String compareLabel,
-        Long productId,
-        String productName,
         BigDecimal sizeAmount,
         String sizeUnit,
         int quantity,

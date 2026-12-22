@@ -6,9 +6,7 @@ import static com.ganeum.global.jooq.Tables.CATEGORY;
 import static com.ganeum.global.jooq.Tables.ITEM;
 import static com.ganeum.global.jooq.Tables.PRODUCT;
 
-import com.ganeum.bookmark.dto.BookmarkCursor;
-import com.ganeum.bookmark.dto.BookmarkType;
-import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -18,62 +16,54 @@ import org.jooq.DSLContext;
 import org.jooq.Field;
 import org.jooq.Records;
 import org.jooq.impl.DSL;
-import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Repository;
 
 @Repository
 @RequiredArgsConstructor
 public class BookmarkQueryRepository {
 
-    // UNION 결과는 첫 SELECT의 칼럼 이름을 따르므로, 정렬에 쓰는 칼럼은 첫 SELECT에서 이 이름으로 붙인다.
-    private static final String TYPE = "type";
-    private static final String BOOKMARK_ID = "bookmark_id";
-    private static final String CREATED_AT = "created_at";
-
     private final DSLContext dslContext;
 
-    public List<BookmarkDetail> findPage(long accountId, @Nullable BookmarkCursor after, int limit) {
-        var itemBookmarks = dslContext
+    public List<BookmarkItemDetail> findItems(long accountId, long beforeId, int limit) {
+        return dslContext
                 .select(
-                        DSL.inline(BookmarkType.ITEM.name()).as(TYPE),
-                        BOOKMARK_ITEM.ID.as(BOOKMARK_ID),
+                        BOOKMARK_ITEM.ID,
                         ITEM.ID,
                         ITEM.DISPLAY_NAME,
                         ITEM.ICON_KEY,
                         ITEM.COMPARE_UNIT,
                         ITEM.COMPARE_LABEL,
-                        DSL.castNull(PRODUCT.ID),
-                        DSL.castNull(PRODUCT.NAME),
                         BOOKMARK_ITEM.SIZE_AMOUNT,
                         BOOKMARK_ITEM.SIZE_UNIT,
                         BOOKMARK_ITEM.QUANTITY,
                         DSL.field(DSL.condition(ITEM.RETIRED).or(CATEGORY.RETIRED)),
-                        BOOKMARK_ITEM.CREATED_AT.as(CREATED_AT))
+                        toInstant(BOOKMARK_ITEM.CREATED_AT))
                 .from(BOOKMARK_ITEM)
                 .join(ITEM)
                 .on(ITEM.ID.eq(BOOKMARK_ITEM.ITEM_ID))
                 .join(CATEGORY)
                 .on(CATEGORY.ID.eq(ITEM.CATEGORY_ID))
-                .where(
-                        BOOKMARK_ITEM.ACCOUNT_ID.eq(accountId),
-                        afterCursor(after, BOOKMARK_ITEM.CREATED_AT, BookmarkType.ITEM, BOOKMARK_ITEM.ID));
-        var productBookmarks = dslContext
+                .where(BOOKMARK_ITEM.ACCOUNT_ID.eq(accountId), olderThan(BOOKMARK_ITEM.ID, beforeId))
+                .orderBy(BOOKMARK_ITEM.ID.desc())
+                .limit(limit)
+                .fetch(Records.mapping(BookmarkItemDetail::new));
+    }
+
+    public List<BookmarkProductDetail> findProducts(long accountId, long beforeId, int limit) {
+        return dslContext
                 .select(
-                        DSL.inline(BookmarkType.PRODUCT.name()),
                         BOOKMARK_PRODUCT.ID,
-                        ITEM.ID,
-                        ITEM.DISPLAY_NAME,
-                        ITEM.ICON_KEY,
-                        ITEM.COMPARE_UNIT,
-                        ITEM.COMPARE_LABEL,
                         PRODUCT.ID,
                         PRODUCT.NAME,
                         PRODUCT.AMOUNT,
                         PRODUCT.AMOUNT_UNIT,
+                        ITEM.ID,
+                        ITEM.DISPLAY_NAME,
+                        ITEM.ICON_KEY,
                         BOOKMARK_PRODUCT.QUANTITY,
                         DSL.field(
                                 DSL.condition(PRODUCT.RETIRED).or(ITEM.RETIRED).or(CATEGORY.RETIRED)),
-                        BOOKMARK_PRODUCT.CREATED_AT)
+                        toInstant(BOOKMARK_PRODUCT.CREATED_AT))
                 .from(BOOKMARK_PRODUCT)
                 .join(PRODUCT)
                 .on(PRODUCT.ID.eq(BOOKMARK_PRODUCT.PRODUCT_ID))
@@ -81,62 +71,22 @@ public class BookmarkQueryRepository {
                 .on(ITEM.ID.eq(PRODUCT.ITEM_ID))
                 .join(CATEGORY)
                 .on(CATEGORY.ID.eq(ITEM.CATEGORY_ID))
-                .where(
-                        BOOKMARK_PRODUCT.ACCOUNT_ID.eq(accountId),
-                        afterCursor(after, BOOKMARK_PRODUCT.CREATED_AT, BookmarkType.PRODUCT, BOOKMARK_PRODUCT.ID));
-        return itemBookmarks
-                .unionAll(productBookmarks)
-                .orderBy(
-                        DSL.field(DSL.name(CREATED_AT)).desc(),
-                        DSL.field(DSL.name(TYPE)).desc(),
-                        DSL.field(DSL.name(BOOKMARK_ID)).desc())
+                .where(BOOKMARK_PRODUCT.ACCOUNT_ID.eq(accountId), olderThan(BOOKMARK_PRODUCT.ID, beforeId))
+                .orderBy(BOOKMARK_PRODUCT.ID.desc())
                 .limit(limit)
-                .fetch(Records.mapping(BookmarkQueryRepository::toDetail));
+                .fetch(Records.mapping(BookmarkProductDetail::new));
     }
 
-    private static Condition afterCursor(
-            @Nullable BookmarkCursor after, Field<LocalDateTime> createdAt, BookmarkType type, Field<Long> id) {
-        if (after == null) {
+    // cursor가 없으면 IdCursor는 0을 준다. 최신부터 읽으므로 0은 조건 없음이다.
+    private static Condition olderThan(Field<Long> bookmarkId, long beforeId) {
+        if (beforeId == 0) {
             return DSL.noCondition();
         }
-        return DSL.row(createdAt, DSL.inline(type.name()), id)
-                .lt(toStoredTime(after), after.type().name(), after.id());
+        return bookmarkId.lt(beforeId);
     }
 
     // created_at은 Hibernate가 UTC로 적은 DATETIME이다(hibernate.jdbc.time_zone).
-    private static LocalDateTime toStoredTime(BookmarkCursor cursor) {
-        return LocalDateTime.ofInstant(cursor.createdAt(), ZoneOffset.UTC);
-    }
-
-    private static BookmarkDetail toDetail(
-            String type,
-            Long bookmarkId,
-            Long itemId,
-            String itemName,
-            String itemIconKey,
-            String compareUnit,
-            String compareLabel,
-            Long productId,
-            String productName,
-            BigDecimal sizeAmount,
-            String sizeUnit,
-            Integer quantity,
-            Boolean retired,
-            LocalDateTime createdAt) {
-        return new BookmarkDetail(
-                BookmarkType.valueOf(type),
-                bookmarkId,
-                itemId,
-                itemName,
-                itemIconKey,
-                compareUnit,
-                compareLabel,
-                productId,
-                productName,
-                sizeAmount,
-                sizeUnit,
-                quantity,
-                retired,
-                createdAt.toInstant(ZoneOffset.UTC));
+    private static Field<Instant> toInstant(Field<LocalDateTime> createdAt) {
+        return createdAt.convertFrom(storedTime -> storedTime.toInstant(ZoneOffset.UTC));
     }
 }

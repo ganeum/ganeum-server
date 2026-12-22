@@ -45,7 +45,8 @@ class BookmarkApiTest extends IntegrationTestSupport {
     private static final String EGG_30 = "{\"itemId\": 50, \"size\": {\"amount\": 30, \"unit\": \"EA\"}}";
     private static final String EGG_10 = "{\"itemId\": 50, \"size\": {\"amount\": 10, \"unit\": \"EA\"}}";
     private static final String RAMEN_5 = "{\"itemId\": 115, \"size\": {\"amount\": 5, \"unit\": \"EA\"}}";
-    private static final LocalDateTime SAVED_AT = LocalDateTime.of(2026, 12, 10, 0, 0);
+    private static final String ITEMS = "/api/v1/bookmarks/items";
+    private static final String PRODUCTS = "/api/v1/bookmarks/products";
 
     String token;
 
@@ -215,62 +216,71 @@ class BookmarkApiTest extends IntegrationTestSupport {
     }
 
     @Test
-    void listMixesBothTypesNewestFirst() throws Exception {
+    void itemListHasOnlyItemBookmarksNewestFirst() throws Exception {
         int egg = addItemId(EGG_30);
-        int ramenItem = addItemId(RAMEN_5);
-        int ramenProduct = addProductId("{\"productId\": 79, \"quantity\": 2}");
-        int eggProduct = addProductId("{\"productId\": 584}");
-        saveItemAt(egg, SAVED_AT.plusHours(3));
-        saveItemAt(ramenItem, SAVED_AT.plusHours(2));
-        saveProductAt(ramenProduct, SAVED_AT.plusHours(2));
-        saveProductAt(eggProduct, SAVED_AT.plusHours(2));
+        int ramen = addItemId(RAMEN_5);
+        addProductId("{\"productId\": 79}");
 
-        listBookmarks(token)
+        listBookmarks(token, ITEMS)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.items[*].id").value(contains(egg, eggProduct, ramenProduct, ramenItem)))
-                .andExpect(jsonPath("$.data.items[*].type").value(contains("ITEM", "PRODUCT", "PRODUCT", "ITEM")))
-                .andExpect(jsonPath("$.data.items[0].label").value("계란 30구"))
-                .andExpect(jsonPath("$.data.items[0].item.iconKey").value("계란"))
-                .andExpect(jsonPath("$.data.items[0].product").value(nullValue()))
-                .andExpect(jsonPath("$.data.items[0].size.amount").value(30))
-                .andExpect(jsonPath("$.data.items[0].size.unit").value("EA"))
-                .andExpect(jsonPath("$.data.items[0].retired").value(false))
-                .andExpect(jsonPath("$.data.items[0].createdAt").value("2026-12-10T12:00:00+09:00"))
-                .andExpect(jsonPath("$.data.items[1].label").value("계란 등급란 10구"))
-                .andExpect(jsonPath("$.data.items[1].size").value(nullValue()))
-                .andExpect(jsonPath("$.data.items[2].label").value("신라면(5개입) × 2"))
-                .andExpect(jsonPath("$.data.items[2].item.name").value("라면"))
-                .andExpect(jsonPath("$.data.items[2].product.id").value(79))
-                .andExpect(jsonPath("$.data.items[2].size.amount").value(5))
-                .andExpect(jsonPath("$.data.items[2].quantity").value(2))
-                .andExpect(jsonPath("$.data.items[3].label").value("라면 5개"))
+                .andExpect(jsonPath("$.data.items[*].id").value(contains(ramen, egg)))
+                .andExpect(jsonPath("$.data.items[*].type").value(contains("ITEM", "ITEM")))
+                .andExpect(jsonPath("$.data.items[0].label").value("라면 5개"))
+                .andExpect(jsonPath("$.data.items[1].label").value("계란 30구"))
+                .andExpect(jsonPath("$.data.items[1].item.id").value(50))
+                .andExpect(jsonPath("$.data.items[1].item.iconKey").value("계란"))
+                .andExpect(jsonPath("$.data.items[1].product").value(nullValue()))
+                .andExpect(jsonPath("$.data.items[1].size.amount").value(30))
+                .andExpect(jsonPath("$.data.items[1].size.unit").value("EA"))
+                .andExpect(jsonPath("$.data.items[1].quantity").value(1))
+                .andExpect(jsonPath("$.data.items[1].retired").value(false))
                 .andExpect(jsonPath("$.data.nextCursor").value(nullValue()));
     }
 
     @Test
-    void pagingNeitherSkipsNorRepeats() throws Exception {
-        int egg30 = addItemId(EGG_30);
-        int egg10 = addItemId(EGG_10);
-        int ramenItem = addItemId(RAMEN_5);
-        int ramenProduct = addProductId("{\"productId\": 79}");
+    void productListHasOnlyProductBookmarksNewestFirst() throws Exception {
         int ramenPair = addProductId("{\"productId\": 79, \"quantity\": 2}");
-        int eggProduct = addProductId("{\"productId\": 584}");
-        saveItemAt(egg30, SAVED_AT.plusHours(1));
-        saveItemAt(egg10, SAVED_AT.plusHours(1));
-        saveItemAt(ramenItem, SAVED_AT);
-        saveProductAt(ramenProduct, SAVED_AT.plusHours(1));
-        saveProductAt(ramenPair, SAVED_AT.plusHours(2));
-        saveProductAt(eggProduct, SAVED_AT);
-        List<String> newestFirst = List.of(
-                "PRODUCT:" + ramenPair,
-                "PRODUCT:" + ramenProduct,
-                "ITEM:" + egg10,
-                "ITEM:" + egg30,
-                "PRODUCT:" + eggProduct,
-                "ITEM:" + ramenItem);
+        int egg = addProductId("{\"productId\": 584}");
+        addItemId(EGG_30);
 
-        for (int limit : new int[] {1, 2, 4, 6, 100}) {
-            assertThat(listAllPages(limit)).as("limit %d", limit).isEqualTo(newestFirst);
+        listBookmarks(token, PRODUCTS)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[*].id").value(contains(egg, ramenPair)))
+                .andExpect(jsonPath("$.data.items[*].type").value(contains("PRODUCT", "PRODUCT")))
+                .andExpect(jsonPath("$.data.items[0].label").value("계란 등급란 10구"))
+                .andExpect(jsonPath("$.data.items[0].size").value(nullValue()))
+                .andExpect(jsonPath("$.data.items[1].label").value("신라면(5개입) × 2"))
+                .andExpect(jsonPath("$.data.items[1].item.id").value(115))
+                .andExpect(jsonPath("$.data.items[1].item.name").value("라면"))
+                .andExpect(jsonPath("$.data.items[1].product.id").value(79))
+                .andExpect(jsonPath("$.data.items[1].product.name").value("신라면(5개입)"))
+                .andExpect(jsonPath("$.data.items[1].size.amount").value(5))
+                .andExpect(jsonPath("$.data.items[1].quantity").value(2))
+                .andExpect(jsonPath("$.data.nextCursor").value(nullValue()));
+    }
+
+    @Test
+    void listedCreatedAtMatchesTheAddResponse() throws Exception {
+        String itemCreatedAt = createdAtOf(addItem(token, EGG_30), "$.data.createdAt");
+        String productCreatedAt = createdAtOf(addProduct(token, "{\"productId\": 79}"), "$.data.createdAt");
+
+        assertThat(createdAtOf(listBookmarks(token, ITEMS), "$.data.items[0].createdAt"))
+                .isEqualTo(itemCreatedAt);
+        assertThat(createdAtOf(listBookmarks(token, PRODUCTS), "$.data.items[0].createdAt"))
+                .isEqualTo(productCreatedAt);
+    }
+
+    @Test
+    void pagingNeitherSkipsNorRepeats() throws Exception {
+        List<Integer> items = List.of(addItemId(EGG_30), addItemId(EGG_10), addItemId(RAMEN_5));
+        List<Integer> products = List.of(
+                addProductId("{\"productId\": 79}"),
+                addProductId("{\"productId\": 79, \"quantity\": 2}"),
+                addProductId("{\"productId\": 584}"));
+
+        for (int limit : new int[] {1, 2, 3, 100}) {
+            assertThat(listAllPages(ITEMS, limit)).as("limit %d", limit).isEqualTo(items.reversed());
+            assertThat(listAllPages(PRODUCTS, limit)).as("limit %d", limit).isEqualTo(products.reversed());
         }
     }
 
@@ -307,22 +317,26 @@ class BookmarkApiTest extends IntegrationTestSupport {
 
     @Test
     void emptyListHasNoNextCursor() throws Exception {
-        listBookmarks(token)
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.items").isEmpty())
-                .andExpect(jsonPath("$.data.nextCursor").value(nullValue()));
+        for (String path : List.of(ITEMS, PRODUCTS)) {
+            listBookmarks(token, path)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.items").isEmpty())
+                    .andExpect(jsonPath("$.data.nextCursor").value(nullValue()));
+        }
     }
 
     @Test
     void brokenCursorOrLimitIsValidationError() throws Exception {
-        mockMvc.perform(withToken(get("/api/v1/bookmarks").param("cursor", "not-a-cursor")))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("ERR_VALIDATION"));
-        for (String limit : new String[] {"0", "101"}) {
-            mockMvc.perform(withToken(get("/api/v1/bookmarks").param("limit", limit)))
+        for (String path : List.of(ITEMS, PRODUCTS)) {
+            mockMvc.perform(withToken(get(path).param("cursor", "not-a-cursor")))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("ERR_VALIDATION"))
-                    .andExpect(jsonPath("$.errors[0].field").value("limit"));
+                    .andExpect(jsonPath("$.code").value("ERR_VALIDATION"));
+            for (String limit : List.of("0", "101")) {
+                mockMvc.perform(withToken(get(path).param("limit", limit)))
+                        .andExpect(status().isBadRequest())
+                        .andExpect(jsonPath("$.code").value("ERR_VALIDATION"))
+                        .andExpect(jsonPath("$.errors[0].field").value("limit"));
+            }
         }
     }
 
@@ -338,9 +352,8 @@ class BookmarkApiTest extends IntegrationTestSupport {
         mockMvc.perform(withToken(delete("/api/v1/bookmarks/products/" + ramenProduct)))
                 .andExpect(status().isNoContent());
 
-        listBookmarks(token)
-                .andExpect(jsonPath("$.data.items[*].type").value(contains("ITEM")))
-                .andExpect(jsonPath("$.data.items[*].id").value(contains(ramen)));
+        listBookmarks(token, ITEMS).andExpect(jsonPath("$.data.items[*].id").value(contains(ramen)));
+        listBookmarks(token, PRODUCTS).andExpect(jsonPath("$.data.items").isEmpty());
         mockMvc.perform(withToken(delete("/api/v1/bookmarks/items/" + egg)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("ERR_NOT_FOUND"));
@@ -362,22 +375,24 @@ class BookmarkApiTest extends IntegrationTestSupport {
     }
 
     private Map<String, Boolean> retiredByLabel() throws Exception {
-        String responseBody = listBookmarks(token).andReturn().getResponse().getContentAsString();
-        List<String> labels = JsonPath.read(responseBody, "$.data.items[*].label");
-        List<Boolean> retired = JsonPath.read(responseBody, "$.data.items[*].retired");
         Map<String, Boolean> retiredByLabel = new HashMap<>();
-        for (int i = 0; i < labels.size(); i++) {
-            retiredByLabel.put(labels.get(i), retired.get(i));
+        for (String path : List.of(ITEMS, PRODUCTS)) {
+            String responseBody =
+                    listBookmarks(token, path).andReturn().getResponse().getContentAsString();
+            List<String> labels = JsonPath.read(responseBody, "$.data.items[*].label");
+            List<Boolean> retired = JsonPath.read(responseBody, "$.data.items[*].retired");
+            for (int i = 0; i < labels.size(); i++) {
+                retiredByLabel.put(labels.get(i), retired.get(i));
+            }
         }
         return retiredByLabel;
     }
 
-    private List<String> listAllPages(int limit) throws Exception {
-        List<String> keys = new ArrayList<>();
+    private List<Integer> listAllPages(String path, int limit) throws Exception {
+        List<Integer> listedIds = new ArrayList<>();
         String cursor = null;
-        for (int page = 0; page < 20; page++) {
-            MockHttpServletRequestBuilder request =
-                    withToken(get("/api/v1/bookmarks").param("limit", String.valueOf(limit)));
+        for (int requestCount = 0; requestCount < 20; requestCount++) {
+            MockHttpServletRequestBuilder request = withToken(get(path).param("limit", String.valueOf(limit)));
             if (cursor != null) {
                 request.param("cursor", cursor);
             }
@@ -386,18 +401,19 @@ class BookmarkApiTest extends IntegrationTestSupport {
                     .andReturn()
                     .getResponse()
                     .getContentAsString();
-            List<String> types = JsonPath.read(responseBody, "$.data.items[*].type");
             List<Integer> ids = JsonPath.read(responseBody, "$.data.items[*].id");
-            assertThat(types).hasSizeLessThanOrEqualTo(limit);
-            for (int i = 0; i < types.size(); i++) {
-                keys.add(types.get(i) + ":" + ids.get(i));
-            }
+            assertThat(ids).hasSizeLessThanOrEqualTo(limit);
+            listedIds.addAll(ids);
             cursor = JsonPath.read(responseBody, "$.data.nextCursor");
             if (cursor == null) {
-                return keys;
+                return listedIds;
             }
         }
-        return fail("nextCursor가 20페이지가 지나도 끝나지 않는다");
+        return fail("nextCursor가 20번 요청해도 끝나지 않는다");
+    }
+
+    private static String createdAtOf(ResultActions response, String path) throws Exception {
+        return JsonPath.read(response.andReturn().getResponse().getContentAsString(), path);
     }
 
     private int addItemId(String requestBody) throws Exception {
@@ -418,24 +434,8 @@ class BookmarkApiTest extends IntegrationTestSupport {
         return JsonPath.read(responseBody, "$.data.id");
     }
 
-    private void saveItemAt(long bookmarkId, LocalDateTime savedAt) {
-        dslContext
-                .update(BOOKMARK_ITEM)
-                .set(BOOKMARK_ITEM.CREATED_AT, savedAt)
-                .where(BOOKMARK_ITEM.ID.eq(bookmarkId))
-                .execute();
-    }
-
-    private void saveProductAt(long bookmarkId, LocalDateTime savedAt) {
-        dslContext
-                .update(BOOKMARK_PRODUCT)
-                .set(BOOKMARK_PRODUCT.CREATED_AT, savedAt)
-                .where(BOOKMARK_PRODUCT.ID.eq(bookmarkId))
-                .execute();
-    }
-
-    private ResultActions listBookmarks(String accessToken) throws Exception {
-        return mockMvc.perform(get("/api/v1/bookmarks").header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken));
+    private ResultActions listBookmarks(String accessToken, String path) throws Exception {
+        return mockMvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken));
     }
 
     private MockHttpServletRequestBuilder withToken(MockHttpServletRequestBuilder request) {

@@ -40,6 +40,7 @@
 | 테스트 | JUnit, Testcontainers, ArchUnit |
 | 인프라 | AWS(ECS Fargate, RDS, ALB, Route 53), Docker, Terraform |
 | CI/CD | GitHub Actions |
+| 모니터링 | Prometheus, Grafana, CloudWatch Logs |
 
 ## 아키텍처
 
@@ -48,6 +49,7 @@
 - **요청:** 앱의 HTTPS 요청은 로드 밸런서를 거쳐 프라이빗 서브넷의 서버로 들어옵니다. 서버와 DB는 인터넷에서 바로 접속할 수 없습니다.
 - **외부 호출:** 가격 수집, 소셜 로그인 확인, LLM과 쿠팡 파트너스 호출은 NAT 인스턴스를 거쳐 나갑니다. 비용을 줄이려고 NAT 게이트웨이 대신 작은 EC2 인스턴스를 씁니다.
 - **배포:** `main`에 머지한 코드가 CI를 통과하면 GitHub Actions가 이미지를 ECR에 올리고 ECS 서비스를 갱신합니다.
+- **모니터링:** Prometheus가 서버에서 응답 시간과 DB 커넥션 사용량 같은 지표를 가져오고, Grafana가 그래프로 보여 주며 이상이 있으면 알립니다. 서버나 NAT 인스턴스가 멈춰도 알림을 보낼 수 있도록 퍼블릭 서브넷의 별도 EC2 인스턴스에 두고, 외부에서 들어오는 포트는 열지 않습니다.
 
 ### 모듈
 

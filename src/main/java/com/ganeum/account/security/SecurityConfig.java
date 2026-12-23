@@ -1,5 +1,6 @@
 package com.ganeum.account.security;
 
+import com.ganeum.account.service.AccessTokenService;
 import com.ganeum.account.service.GuestTokenService;
 import com.ganeum.global.error.SecurityErrorHandler;
 import lombok.RequiredArgsConstructor;
@@ -16,6 +17,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 public class SecurityConfig {
 
     private final GuestTokenService guestTokenService;
+    private final AccessTokenService accessTokenService;
     private final SecurityErrorHandler securityErrorHandler;
 
     @Bean
@@ -37,7 +39,7 @@ public class SecurityConfig {
                 .exceptionHandling(errors ->
                         errors.authenticationEntryPoint(securityErrorHandler).accessDeniedHandler(securityErrorHandler))
                 .addFilterBefore(
-                        new GuestTokenAuthenticationFilter(guestTokenService),
+                        new TokenAuthenticationFilter(guestTokenService, accessTokenService),
                         UsernamePasswordAuthenticationFilter.class)
                 .build();
     }

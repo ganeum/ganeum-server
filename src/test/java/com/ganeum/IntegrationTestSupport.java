@@ -16,10 +16,12 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 // 상속하면 스프링 컨텍스트가 캐시되어 MySQL 컨테이너도 한 번만 뜬다.
-@SpringBootTest
+@SpringBootTest(properties = "ganeum.jwt-secret=" + IntegrationTestSupport.JWT_SECRET)
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 public abstract class IntegrationTestSupport {
+
+    protected static final String JWT_SECRET = "ganeum-test-jwt-secret-at-least-32-bytes";
 
     @Autowired
     protected MockMvc mockMvc;

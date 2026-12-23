@@ -89,11 +89,6 @@ tasks.named('generateJooqClasses') {
 	}
 }
 
-tasks.named('bootRun') {
-	// 로컬에서만 쓰는 JWT 서명 키다. 운영 키는 AWS Secrets Manager에 있다.
-	environment 'JWT_SECRET', 'ganeum-local-jwt-secret-not-for-production'
-}
-
 tasks.named('test') {
 	useJUnitPlatform()
 	finalizedBy tasks.named('jacocoTestReport')

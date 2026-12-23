@@ -87,8 +87,11 @@
 ```bash
 git clone https://github.com/ganeum/ganeum-server.git
 cd ganeum-server
-./gradlew bootRun
+cp src/main/resources/application-local.yml.example src/main/resources/application-local.yml
+SPRING_PROFILES_ACTIVE=local ./gradlew bootRun
 ```
+
+로컬에서는 `local` 프로파일로 실행합니다. 로컬에서 쓰는 비밀 값은 `application-local.yml`에 적고, 이 파일은 커밋되지 않습니다.
 
 `compose.yaml`의 MySQL이 함께 실행되고 테이블도 자동으로 만들어집니다. <http://localhost:8080/actuator/health>에서 `UP`이 보이면 준비가 끝난 것입니다. 로컬 DB는 `127.0.0.1:13306`으로 접속하고, 계정은 `compose.yaml`에 있습니다.
 

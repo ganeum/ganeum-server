@@ -32,6 +32,11 @@ API 명세, 테이블 설계, 제품 규칙은 Obsidian 보관소의 `~/Desktop/
 - 다른 모듈에 공개할 것만 모듈 최상위 패키지에 둔다. 모듈끼리 순환 참조하지 않는다. `global`은 모두 공개되고, 도메인 모듈을 참조하지 않는다.
 - 참조와 위치 규칙은 `ModularityTest`와 `ArchitectureTest`가 검사한다.
 
+## 설정
+
+- 어디서나 같은 값은 `application.yml`, 운영 값은 `application-prod.yml`, 로컬 값은 `application-local.yml`에 둔다. 운영 프로파일은 `Dockerfile`이 켠다.
+- 비밀 값은 저장소에 적지 않는다. `application-prod.yml`은 환경 변수로 받고, `application-local.yml`은 커밋하지 않는다. 새 비밀 값을 더하면 `application-local.yml.example`에도 예시 값을 적는다.
+
 ## DB 접근
 
 - 스키마는 Flyway(`src/main/resources/db/migration`)로만 바꾼다. 이미 적용된 파일은 주석도 고치지 않는다(체크섬이 달라진다).

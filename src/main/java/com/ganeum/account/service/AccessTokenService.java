@@ -10,6 +10,7 @@ import java.util.Optional;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -17,6 +18,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
+import org.springframework.security.oauth2.jwt.JwtTypeValidator;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.stereotype.Service;
@@ -42,7 +44,8 @@ public class AccessTokenService {
         // 발급과 확인을 같은 서버가 해서, 기본값인 60초 오차 허용이 필요 없다.
         JwtTimestampValidator expiryValidator = new JwtTimestampValidator(Duration.ZERO);
         expiryValidator.setClock(clock);
-        jwtDecoder.setJwtValidator(expiryValidator);
+        // 기본 검증기를 바꾸면 종류(typ) 확인도 빠진다. 가입용 토큰도 같은 키로 서명하므로 여기서 걸러야 한다.
+        jwtDecoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(expiryValidator, JwtTypeValidator.jwt()));
     }
 
     public String issueAccessToken(Long accountId) {

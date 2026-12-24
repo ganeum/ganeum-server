@@ -1,3 +1,5 @@
 ganeum:
   # 기본값을 두지 않는다. 키 없이 배포하면 서버가 뜨지 않아 바로 드러난다.
   jwt-secret: ${JWT_SECRET}
+  kakao:
+    app-id: ${KAKAO_APP_ID}

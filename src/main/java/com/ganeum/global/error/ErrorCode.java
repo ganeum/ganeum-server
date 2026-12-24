@@ -19,6 +19,8 @@ public enum ErrorCode {
     CHOICE_EXPIRED(HttpStatus.CONFLICT, "ERR_CHOICE_EXPIRED", "다시 조회해 주세요."),
     RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "ERR_RATE_LIMITED", "잠시 후 다시 시도해 주세요."),
     DATA_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "ERR_DATA_UNAVAILABLE", "가격 정보를 잠시 불러올 수 없어요."),
+    SOCIAL_UNAVAILABLE(
+            HttpStatus.SERVICE_UNAVAILABLE, "ERR_SOCIAL_UNAVAILABLE", "지금은 소셜 로그인을 쓸 수 없어요. 잠시 후 다시 시도해 주세요."),
     INTERNAL(HttpStatus.INTERNAL_SERVER_ERROR, "ERR_INTERNAL", "잠시 후 다시 시도해 주세요.");
 
     private final HttpStatus status;

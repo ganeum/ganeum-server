@@ -2,6 +2,7 @@ package com.ganeum.account.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.ganeum.account.LoginAccount;
 import com.ganeum.account.entity.SocialProvider;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
@@ -26,9 +27,11 @@ class SignupTokenServiceTest {
     @Test
     @DisplayName("가입에 필요한 소셜 계정 정보를 담고 10분 뒤에 만료된다")
     void carriesSocialAccountForTenMinutes() {
+        // when
         String signupToken =
                 signupTokenService.issueSignupToken(SocialProvider.KAKAO, "4123456789", Optional.of("bear@kakao.com"));
 
+        // then
         assertThat(signupToken).startsWith("sut_");
         Jwt jwt = decode(signupToken);
         assertThat(jwt.getHeaders()).containsEntry("typ", "signup+jwt");
@@ -41,13 +44,19 @@ class SignupTokenServiceTest {
     @Test
     @DisplayName("가입용 토큰에서 sut_를 떼어도 access 토큰으로 쓸 수 없다")
     void isNotAccessToken() {
+        // given
         String signupToken = signupTokenService.issueSignupToken(SocialProvider.KAKAO, "7", Optional.empty());
         AccessTokenService accessTokenService = new AccessTokenService(CLOCK, JWT_SECRET);
 
-        assertThat(accessTokenService.findAccountByValidToken(accessTokenService.issueAccessToken(7L)))
-                .isPresent();
-        assertThat(accessTokenService.findAccountByValidToken(signupToken.substring("sut_".length())))
-                .isEmpty();
+        // when
+        Optional<LoginAccount> accountOfAccessToken =
+                accessTokenService.findAccountByValidToken(accessTokenService.issueAccessToken(7L));
+        Optional<LoginAccount> accountOfSignupToken =
+                accessTokenService.findAccountByValidToken(signupToken.substring("sut_".length()));
+
+        // then
+        assertThat(accountOfAccessToken).isPresent();
+        assertThat(accountOfSignupToken).isEmpty();
     }
 
     private static Jwt decode(String signupToken) {

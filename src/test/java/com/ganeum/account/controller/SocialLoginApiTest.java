@@ -38,14 +38,18 @@ class SocialLoginApiTest extends IntegrationTestSupport {
     @Test
     @DisplayName("처음 로그인하면 계정을 만들지 않고 가입용 토큰을 돌려준다")
     void firstLoginRequiresSignup() throws Exception {
+        // given
         kakaoAcceptsToken();
         KAKAO_API.respond(KakaoApiStub.USER_INFO, 200, """
                 {"id": 4123456789, "kakao_account": {
                   "email": "bear@kakao.com", "is_email_valid": true, "is_email_verified": true}}
                 """);
 
-        login("KAKAO", "kakao-token")
-                .andExpect(status().isOk())
+        // when
+        ResultActions response = login("KAKAO", "kakao-token");
+
+        // then
+        response.andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.status").value("SIGNUP_REQUIRED"))
                 .andExpect(jsonPath("$.data.signupToken").isNotEmpty())
@@ -60,10 +64,15 @@ class SocialLoginApiTest extends IntegrationTestSupport {
     @Test
     @DisplayName("가입한 회원은 가늠 토큰과 회원 정보를 받고, 그 토큰으로 회원 전용 API를 부를 수 있다")
     void memberSignsIn() throws Exception {
+        // given
         Long memberId = saveKakaoMember();
         kakaoAcceptsToken();
 
-        String responseBody = login("KAKAO", "kakao-token")
+        // when: 로그인한다
+        ResultActions loginResponse = login("KAKAO", "kakao-token");
+
+        // then
+        String responseBody = loginResponse
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("SIGNED_IN"))
                 .andExpect(jsonPath("$.data.signupToken").doesNotExist())
@@ -87,20 +96,29 @@ class SocialLoginApiTest extends IntegrationTestSupport {
                 .singleElement()
                 .extracting(RefreshToken::getAccountId)
                 .isEqualTo(memberId);
+
+        // when: 받은 access 토큰으로 회원 전용 API를 부른다
         String accessToken = JsonPath.read(responseBody, "$.data.accessToken");
-        mockMvc.perform(get(MEMBER_ONLY_ENDPOINT).header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
-                .andExpect(status().isNotFound());
+        ResultActions memberOnlyResponse =
+                mockMvc.perform(get(MEMBER_ONLY_ENDPOINT).header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken));
+
+        // then: 아직 컨트롤러가 없는 경로라서 인증을 통과하면 404가 온다
+        memberOnlyResponse.andExpect(status().isNotFound());
     }
 
     @Test
     @DisplayName("카카오가 토큰을 거절하면 401이다")
     void rejectedTokenIsUnauthorized() throws Exception {
+        // given
         KAKAO_API.respond(KakaoApiStub.TOKEN_INFO, 401, """
                 {"msg": "this access token does not exist", "code": -401}
                 """);
 
-        login("KAKAO", "wrong-token")
-                .andExpect(status().isUnauthorized())
+        // when
+        ResultActions response = login("KAKAO", "wrong-token");
+
+        // then
+        response.andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.code").value("ERR_SOCIAL_TOKEN_INVALID"));
     }
@@ -108,12 +126,16 @@ class SocialLoginApiTest extends IntegrationTestSupport {
     @Test
     @DisplayName("카카오에 장애가 나면 503이다")
     void kakaoFailureIsServiceUnavailable() throws Exception {
+        // given
         KAKAO_API.respond(KakaoApiStub.TOKEN_INFO, 400, """
                 {"msg": "internal error", "code": -1}
                 """);
 
-        login("KAKAO", "kakao-token")
-                .andExpect(status().isServiceUnavailable())
+        // when
+        ResultActions response = login("KAKAO", "kakao-token");
+
+        // then
+        response.andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.code").value("ERR_SOCIAL_UNAVAILABLE"));
     }
 
@@ -121,8 +143,11 @@ class SocialLoginApiTest extends IntegrationTestSupport {
     @ValueSource(strings = {"", "한글토큰", "token\\r\\nX-Injected: 1", "two words"})
     @DisplayName("헤더에 넣을 수 없는 토큰은 카카오에 보내지 않고 400으로 답한다")
     void malformedTokenIsNotSentToKakao(String token) throws Exception {
-        login("KAKAO", token)
-                .andExpect(status().isBadRequest())
+        // when
+        ResultActions response = login("KAKAO", token);
+
+        // then
+        response.andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("ERR_VALIDATION"))
                 .andExpect(jsonPath("$.errors[0].field").value("token"));
 
@@ -132,8 +157,11 @@ class SocialLoginApiTest extends IntegrationTestSupport {
     @Test
     @DisplayName("너무 긴 토큰은 카카오에 보내지 않고 400으로 답한다")
     void tooLongTokenIsNotSentToKakao() throws Exception {
-        login("KAKAO", "a".repeat(4097)).andExpect(status().isBadRequest());
+        // when
+        ResultActions response = login("KAKAO", "a".repeat(4097));
 
+        // then
+        response.andExpect(status().isBadRequest());
         assertThat(KAKAO_API.receivedRequests()).isEmpty();
     }
 
@@ -141,9 +169,11 @@ class SocialLoginApiTest extends IntegrationTestSupport {
     @ValueSource(strings = {"GOOGLE", "APPLE", "NAVER"})
     @DisplayName("아직 지원하지 않는 소셜 서비스는 400이다")
     void unsupportedProviderIsValidationError(String provider) throws Exception {
-        login(provider, "token")
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("ERR_VALIDATION"));
+        // when
+        ResultActions response = login(provider, "token");
+
+        // then
+        response.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("ERR_VALIDATION"));
     }
 
     private static void kakaoAcceptsToken() {

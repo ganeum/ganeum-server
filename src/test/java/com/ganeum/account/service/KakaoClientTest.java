@@ -8,6 +8,7 @@ import com.ganeum.KakaoApiStub.ReceivedRequest;
 import com.ganeum.global.error.ApiException;
 import com.ganeum.global.error.ErrorCode;
 import java.time.Duration;
+import java.util.Optional;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
@@ -32,11 +33,16 @@ class KakaoClientTest {
     @Test
     @DisplayName("우리 앱에서 발급한 토큰이면 회원번호를 돌려준다")
     void returnsMemberNumberOfOurAppToken() {
+        // given
         kakaoApi.respond(KakaoApiStub.TOKEN_INFO, 200, """
                 {"id": 4123456789, "expires_in": 7199, "app_id": 1234}
                 """);
 
-        assertThat(kakaoClient.getMemberNumber(TOKEN)).isEqualTo("4123456789");
+        // when
+        String memberNumber = kakaoClient.getMemberNumber(TOKEN);
+
+        // then
+        assertThat(memberNumber).isEqualTo("4123456789");
         assertThat(kakaoApi.receivedRequests())
                 .containsExactly(new ReceivedRequest(KakaoApiStub.TOKEN_INFO, null, "Bearer " + TOKEN));
     }
@@ -44,20 +50,24 @@ class KakaoClientTest {
     @Test
     @DisplayName("유효해도 다른 카카오 앱에서 발급한 토큰은 받지 않는다")
     void rejectsTokenIssuedForAnotherApp() {
+        // given
         kakaoApi.respond(KakaoApiStub.TOKEN_INFO, 200, """
                 {"id": 4123456789, "expires_in": 7199, "app_id": 9999}
                 """);
 
+        // when, then
         assertFailsWith(ErrorCode.SOCIAL_TOKEN_INVALID, () -> kakaoClient.getMemberNumber(TOKEN));
     }
 
     @Test
     @DisplayName("카카오가 401로 답하면 틀린 토큰이다")
     void unauthorizedMeansInvalidToken() {
+        // given
         kakaoApi.respond(KakaoApiStub.TOKEN_INFO, 401, """
                 {"msg": "this access token does not exist", "code": -401}
                 """);
 
+        // when, then
         assertFailsWith(ErrorCode.SOCIAL_TOKEN_INVALID, () -> kakaoClient.getMemberNumber(TOKEN));
     }
 
@@ -65,10 +75,12 @@ class KakaoClientTest {
     @CsvSource({"400, -1", "400, -10", "503, -9798", "500, -1"})
     @DisplayName("카카오의 장애나 호출 한도 초과를 틀린 토큰으로 답하지 않는다")
     void kakaoFailureIsNotInvalidToken(int status, int kakaoCode) {
+        // given
         kakaoApi.respond(KakaoApiStub.TOKEN_INFO, status, """
                 {"msg": "failed", "code": %d}
                 """.formatted(kakaoCode));
 
+        // when, then
         assertFailsWith(ErrorCode.SOCIAL_UNAVAILABLE, () -> kakaoClient.getMemberNumber(TOKEN));
     }
 
@@ -76,19 +88,23 @@ class KakaoClientTest {
     @ValueSource(strings = {"", "{}", "<html>점검 중</html>"})
     @DisplayName("회원번호를 읽을 수 없는 응답은 카카오의 장애로 본다")
     void unreadableResponseIsKakaoFailure(String responseBody) {
+        // given
         kakaoApi.respond(KakaoApiStub.TOKEN_INFO, 200, responseBody);
 
+        // when, then
         assertFailsWith(ErrorCode.SOCIAL_UNAVAILABLE, () -> kakaoClient.getMemberNumber(TOKEN));
     }
 
     @Test
     @DisplayName("카카오가 제한 시간 안에 답하지 않으면 기다리지 않는다")
     void stopsWaitingForSlowKakao() {
+        // given
         kakaoApi.respondAfter(Duration.ofSeconds(5), KakaoApiStub.TOKEN_INFO, 200, """
                 {"id": 4123456789, "app_id": 1234}
                 """);
-        long startedAt = System.nanoTime();
 
+        // when, then
+        long startedAt = System.nanoTime();
         assertFailsWith(ErrorCode.SOCIAL_UNAVAILABLE, () -> kakaoClient.getMemberNumber(TOKEN));
 
         assertThat(Duration.ofNanos(System.nanoTime() - startedAt)).isLessThan(Duration.ofSeconds(3));
@@ -97,20 +113,27 @@ class KakaoClientTest {
     @Test
     @DisplayName("카카오에 연결하지 못하면 카카오의 장애로 본다")
     void connectionFailureIsKakaoFailure() {
+        // given
         kakaoApi.stop();
 
+        // when, then
         assertFailsWith(ErrorCode.SOCIAL_UNAVAILABLE, () -> kakaoClient.getMemberNumber(TOKEN));
     }
 
     @Test
     @DisplayName("인증된 이메일을 돌려준다")
     void returnsVerifiedEmail() {
+        // given
         kakaoApi.respond(KakaoApiStub.USER_INFO, 200, """
                 {"id": 4123456789, "kakao_account": {
                   "email": "bear@kakao.com", "is_email_valid": true, "is_email_verified": true}}
                 """);
 
-        assertThat(kakaoClient.findVerifiedEmail(TOKEN)).contains("bear@kakao.com");
+        // when
+        Optional<String> email = kakaoClient.findVerifiedEmail(TOKEN);
+
+        // then
+        assertThat(email).contains("bear@kakao.com");
         assertThat(kakaoApi.receivedRequests())
                 .containsExactly(new ReceivedRequest(
                         KakaoApiStub.USER_INFO, "property_keys=[\"kakao_account.email\"]", "Bearer " + TOKEN));
@@ -126,9 +149,14 @@ class KakaoClientTest {
             })
     @DisplayName("동의하지 않았거나 인증되지 않은 이메일은 쓰지 않는다")
     void ignoresMissingOrUnverifiedEmail(String responseBody) {
+        // given
         kakaoApi.respond(KakaoApiStub.USER_INFO, 200, responseBody);
 
-        assertThat(kakaoClient.findVerifiedEmail(TOKEN)).isEmpty();
+        // when
+        Optional<String> email = kakaoClient.findVerifiedEmail(TOKEN);
+
+        // then
+        assertThat(email).isEmpty();
     }
 
     private static void assertFailsWith(ErrorCode errorCode, ThrowingCallable call) {

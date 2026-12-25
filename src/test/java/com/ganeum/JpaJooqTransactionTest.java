@@ -26,14 +26,23 @@ class JpaJooqTransactionTest extends IntegrationTestSupport {
     @Test
     void jooqSharesJpaTransactionButSeesPendingChangesOnlyAfterFlush() {
         transactionTemplate.executeWithoutResult(transactionStatus -> {
+            // when: JPA로 저장한다
             Account account = accountRepository.save(
                     Account.createGuest(new byte[32], UUID.randomUUID(), Instant.parse("2027-01-01T00:00:00Z")));
+
+            // then
             assertThat(dslContext.fetchCount(ACCOUNT)).isEqualTo(1);
 
+            // when: JPA로 지우고 아직 flush하지 않는다
             accountRepository.delete(account);
+
+            // then
             assertThat(dslContext.fetchCount(ACCOUNT)).isEqualTo(1);
 
+            // when: flush한다
             entityManager.flush();
+
+            // then
             assertThat(dslContext.fetchCount(ACCOUNT)).isZero();
 
             transactionStatus.setRollbackOnly();

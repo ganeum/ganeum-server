@@ -20,26 +20,32 @@ class BookmarkSchemaTest extends IntegrationTestSupport {
 
     @Test
     void sameItemBookmarkCannotBeSavedTwice() {
+        // given
         insertItemBookmark(30, 1);
 
+        // when, then
         assertThatThrownBy(() -> insertItemBookmark(30, 1)).isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test
     void sameProductBookmarkCannotBeSavedTwice() {
+        // given
         insertProductBookmark(1);
 
+        // when, then
         assertThatThrownBy(() -> insertProductBookmark(1)).isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test
     void otherSizeOrQuantityIsAnotherBookmark() {
+        // when
         insertItemBookmark(30, 1);
         insertItemBookmark(10, 1);
         insertItemBookmark(30, 2);
         insertProductBookmark(1);
         insertProductBookmark(2);
 
+        // then
         assertThat(dslContext.fetchCount(BOOKMARK_ITEM)).isEqualTo(3);
         assertThat(dslContext.fetchCount(BOOKMARK_PRODUCT)).isEqualTo(2);
     }

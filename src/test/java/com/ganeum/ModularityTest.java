@@ -9,6 +9,7 @@ class ModularityTest {
 
     @Test
     void modulesUseOnlyWhatOtherModulesPublish() {
+        // when, then
         MODULES.verify();
     }
 }

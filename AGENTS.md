@@ -20,6 +20,7 @@ API 명세, 테이블 설계, 제품 규칙은 Obsidian 보관소의 `~/Desktop/
 - API 명세에 있는 내용 (응답 필드 뜻, null 의미, 오류 코드)
 - 작업 이력 (카드 번호, "M2-4에서 바꿈", 이전 구현)
 - 뻔한 DTO, enum, getter의 Javadoc, 구분선, TODO
+- 단, 테스트의 `// given`, `// when`, `// then`은 예외로 항상 단다. 규칙은 「테스트」에 있다.
 - 나열에 가운데점(·)을 쓰지 않는다. 쉼표나 "와/과"로 쓴다. 주석뿐 아니라 README와 템플릿 같은 문서도 같다.
 
 ## 코드 스타일
@@ -60,5 +61,9 @@ API 명세, 테이블 설계, 제품 규칙은 Obsidian 보관소의 `~/Desktop/
 - 통합 테스트에 `@Transactional`을 붙이지 않는다. 테이블은 `IntegrationTestSupport`가 테스트마다 비운다.
 - 테스트 데이터는 문자열 SQL로 넣지 않는다. 엔티티가 있으면 JPA 리포지토리로, 없으면 jOOQ로 넣는다.
 - 메서드 이름은 영어로 짓고, 확인하는 내용을 `@DisplayName`에 한국어로 적는다.
+- 테스트 메서드는 `// given`, `// when`, `// then` 주석으로 나눈다. given에는 준비, when에는 확인하려는 동작, then에는 결과 확인을 둔다. API 테스트는 when에서 `ResultActions`를 변수에 담고 then에서 `andExpect`로 확인한다.
+  - 준비할 것이 없으면 given을 뺀다.
+  - 예외가 나는지 확인할 때처럼 실행과 확인을 나눌 수 없으면 `// when, then`으로 묶는다.
+  - 앞 단계의 결과를 이어서 쓰면(다음 페이지 읽기, 같은 요청 다시 보내기) 단계마다 when과 then을 되풀이하고 `// when: 받은 cursor로 다음 페이지를 읽는다`처럼 무엇을 하는 단계인지 적는다.
 - 요청 JSON은 텍스트 블록(`"""`)으로 쓴다. 여러 테스트가 쓰는 요청은 `BookmarkApiTestSupport`처럼 이름 붙은 메서드나 상수로 만든다. 요청 DTO로 만들지 않는다(필드 이름이 바뀐 것을 놓친다).
 - 검색을 고치면 `CatalogSearchEvaluationTest`가 출력하는 재현율과 1위 비율을 고치기 전과 비교한다.

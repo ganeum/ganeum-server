@@ -31,8 +31,11 @@ class SearchApiTest extends IntegrationTestSupport {
 
     @Test
     void productNameFindsTheProductWithItsItem() throws Exception {
-        search(get("/api/v1/search").param("q", "신라면").param("limit", "3"))
-                .andExpect(status().isOk())
+        // when
+        ResultActions response = search(get("/api/v1/search").param("q", "신라면").param("limit", "3"));
+
+        // then
+        response.andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items.length()").value(3))
                 .andExpect(jsonPath("$.data.items[0].type").value("PRODUCT"))
                 .andExpect(jsonPath("$.data.items[0].match").value("EXACT"))
@@ -45,8 +48,11 @@ class SearchApiTest extends IntegrationTestSupport {
 
     @Test
     void aliasFindsTheItemAndTellsWhichAliasMatched() throws Exception {
-        search(get("/api/v1/search").param("q", "달걀"))
-                .andExpect(status().isOk())
+        // when
+        ResultActions response = search(get("/api/v1/search").param("q", "달걀"));
+
+        // then
+        response.andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items[0].type").value("ITEM"))
                 .andExpect(jsonPath("$.data.items[0].match").value("ALIAS"))
                 .andExpect(jsonPath("$.data.items[0].matchedAlias").value("달걀"))
@@ -56,20 +62,30 @@ class SearchApiTest extends IntegrationTestSupport {
 
     @Test
     void missingOrTooLongQueryAndLimitOutOfRangeAreValidationErrors() throws Exception {
-        search(get("/api/v1/search"))
+        // when
+        ResultActions missingQuery = search(get("/api/v1/search"));
+        ResultActions tooLongQuery = search(get("/api/v1/search").param("q", "가".repeat(51)));
+        ResultActions tooLargeLimit =
+                search(get("/api/v1/search").param("q", "라면").param("limit", "51"));
+
+        // then
+        missingQuery
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("ERR_VALIDATION"))
                 .andExpect(jsonPath("$.errors[0].field").value("q"));
-        search(get("/api/v1/search").param("q", "가".repeat(51))).andExpect(status().isBadRequest());
-        search(get("/api/v1/search").param("q", "라면").param("limit", "51"))
+        tooLongQuery.andExpect(status().isBadRequest());
+        tooLargeLimit
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[0].field").value("limit"));
     }
 
     @Test
     void requestWithoutTokenIsUnauthenticated() throws Exception {
-        mockMvc.perform(get("/api/v1/search").param("q", "라면"))
-                .andExpect(status().isUnauthorized())
+        // when
+        ResultActions response = mockMvc.perform(get("/api/v1/search").param("q", "라면"));
+
+        // then
+        response.andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("ERR_UNAUTHENTICATED"));
     }
 

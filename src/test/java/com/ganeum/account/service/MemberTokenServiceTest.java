@@ -28,10 +28,13 @@ class MemberTokenServiceTest extends IntegrationTestSupport {
     @Test
     @DisplayName("refresh 토큰은 해시만 저장하고 30일 동안 유효하다")
     void storesOnlyRefreshTokenHashFor30Days() throws Exception {
+        // given
         Instant beforeIssue = Instant.now();
 
+        // when
         MemberTokens issuedTokens = memberTokenService.issueTokens(MEMBER_ID);
 
+        // then
         RefreshToken savedRefreshToken = refreshTokenRepository.findAll().getFirst();
         assertThat(issuedTokens.refreshToken()).startsWith("rt_").hasSizeGreaterThan(40);
         assertThat(savedRefreshToken.getTokenHash()).isEqualTo(sha256(issuedTokens.refreshToken()));
@@ -45,9 +48,11 @@ class MemberTokenServiceTest extends IntegrationTestSupport {
     @Test
     @DisplayName("따로 로그인하면 refresh 토큰의 묶음이 서로 다르다")
     void eachLoginStartsItsOwnFamily() {
+        // when
         memberTokenService.issueTokens(MEMBER_ID);
         memberTokenService.issueTokens(MEMBER_ID);
 
+        // then
         List<RefreshToken> savedTokens = refreshTokenRepository.findAll();
         assertThat(savedTokens).hasSize(2).extracting(RefreshToken::getFamilyId).doesNotHaveDuplicates();
     }

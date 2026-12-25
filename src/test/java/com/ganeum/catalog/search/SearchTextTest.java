@@ -17,7 +17,11 @@ class SearchTextTest {
                 "'  계란/달걀  '|계란달걀",
                 "(!)|''",
             })
-    void normalizeKeepsOnlyLowercaseLettersAndDigits(String text, String normalized) {
-        assertThat(SearchText.normalize(text)).isEqualTo(normalized);
+    void normalizeKeepsOnlyLowercaseLettersAndDigits(String text, String expectedText) {
+        // when
+        String normalizedText = SearchText.normalize(text);
+
+        // then
+        assertThat(normalizedText).isEqualTo(expectedText);
     }
 }

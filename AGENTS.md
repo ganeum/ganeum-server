@@ -6,7 +6,9 @@ API 명세, 테이블 설계, 제품 규칙은 Obsidian 보관소의 `~/Desktop/
 
 ## 주석
 
-기본은 주석을 달지 않는다. 지우면 다음 사람이 코드를 잘못 고칠 만한 이유가 있을 때만 한 줄로 단다. 그 내용이 README나 명세에 있으면 달지 않는다.
+기본은 주석을 달지 않는다. 지우면 다음 사람이 코드를 잘못 고칠 만한 이유가 있을 때만 단다. 그 내용이 README나 명세에 있으면 달지 않는다.
+
+쓸 때는 이 코드를 처음 보는 사람도 이해하도록 왜 이렇게 했는지와 다르게 고치면 생기는 일을 완결된 문장으로 적는다. 길어도 세 줄을 넘기지 않는다.
 
 남기는 것:
 - 코드만으로는 안 보이는 제약 (예: 쿼리 칼럼 별칭이 record 필드 이름과 같아야 함, enum 코드 값이 DB CHECK와 같아야 함)
@@ -23,7 +25,7 @@ API 명세, 테이블 설계, 제품 규칙은 Obsidian 보관소의 `~/Desktop/
 ## 코드 스타일
 
 - 삼항 연산자(`a ? b : c`)를 쓰지 않는다. `if`와 이른 `return`으로 나눈다.
-- 이름은 무엇을 담는지 드러나게 짓는다. `row`, `rows`, `page`, `body`, `json`, `ex`, `e`, `gen`처럼 모양이나 줄임말만 있는 이름 대신 `fetchedItems`, `pageItems`, `responseBody`, `cursorJson`, `exception`처럼 쓴다. `id`처럼 뜻이 분명한 짧은 이름은 괜찮다.
+- 이름은 무엇을 담는지 드러나게 짓는다. `row`, `rows`, `page`, `body`, `json`, `ex`, `e`, `gen`처럼 모양이나 줄임말만 있는 이름 대신 `fetchedItems`, `pageItems`, `responseBody`, `cursorJson`, `exception`처럼 쓴다. `id`처럼 뜻이 분명한 짧은 이름은 괜찮다. 상수는 값의 종류까지 적는다(`MEMBER_ONLY`가 아니라 `MEMBER_ONLY_ENDPOINT`).
 
 ## 패키지와 모듈
 
@@ -31,6 +33,11 @@ API 명세, 테이블 설계, 제품 규칙은 Obsidian 보관소의 `~/Desktop/
 - 모듈 안은 `controller`, `service`, `repository`, `entity`, `dto`로 나누고, 참조는 controller → service → repository 한 방향으로만 한다. 컨트롤러는 엔티티를 쓰지 않는다.
 - 다른 모듈에 공개할 것만 모듈 최상위 패키지에 둔다. 모듈끼리 순환 참조하지 않는다. `global`은 모두 공개되고, 도메인 모듈을 참조하지 않는다.
 - 참조와 위치 규칙은 `ModularityTest`와 `ArchitectureTest`가 검사한다.
+
+## 설정
+
+- 어디서나 같은 값은 `application.yml`, 운영 값은 `application-prod.yml`, 로컬 값은 `application-local.yml`에 둔다. 운영 프로파일은 `Dockerfile`이 켠다.
+- 비밀 값은 저장소에 적지 않는다. `application-prod.yml`은 환경 변수로 받고, `application-local.yml`은 커밋하지 않는다. 새 비밀 값을 더하면 `application-local.yml.example`에도 예시 값을 적는다.
 
 ## DB 접근
 

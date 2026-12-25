@@ -1,0 +1,2 @@
+ganeum:
+  jwt-secret: ganeum-local-jwt-secret-not-for-production

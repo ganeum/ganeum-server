@@ -18,25 +18,26 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class GuestTokenService {
 
-    public static final String TOKEN_PREFIX = "gst_";
-    static final Duration TOKEN_LIFETIME = Duration.ofDays(90);
+    public static final String GUEST_TOKEN_PREFIX = "gst_";
+    static final Duration GUEST_TOKEN_LIFETIME = Duration.ofDays(90);
 
     private final AccountRepository accountRepository;
     private final Clock clock;
 
-    // deviceId로 기존 계정을 찾아 주면 deviceId만 알아도 남의 계정을 가져갈 수 있어서, 부를 때마다 새 비회원 계정을 만든다.
+    // 같은 deviceId로 다시 불러도 기존 계정을 찾아 주지 않고 새 비회원 계정을 만든다.
+    // 찾아 주면 deviceId만 알아낸 사람이 남의 계정으로 들어갈 수 있다.
     @Transactional
     public GuestTokenResponse issueGuestToken(UUID deviceId) {
-        String token = OpaqueToken.generate(TOKEN_PREFIX);
-        Instant expiresAt = clock.instant().plus(TOKEN_LIFETIME);
-        accountRepository.save(Account.createGuest(OpaqueToken.hash(token), deviceId, expiresAt));
-        return new GuestTokenResponse(token, expiresAt);
+        String guestToken = OpaqueToken.generate(GUEST_TOKEN_PREFIX);
+        Instant expiresAt = clock.instant().plus(GUEST_TOKEN_LIFETIME);
+        accountRepository.save(Account.createGuest(OpaqueToken.hash(guestToken), deviceId, expiresAt));
+        return new GuestTokenResponse(guestToken, expiresAt);
     }
 
     @Transactional(readOnly = true)
-    public Optional<LoginAccount> findAccountByValidToken(String token) {
+    public Optional<LoginAccount> findAccountByValidToken(String guestToken) {
         return accountRepository
-                .findByGuestTokenHash(OpaqueToken.hash(token))
+                .findByGuestTokenHash(OpaqueToken.hash(guestToken))
                 .filter(account -> account.getGuestExpiresAt().isAfter(clock.instant()))
                 .map(account -> new LoginAccount(account.getId(), AccountRole.GUEST));
     }

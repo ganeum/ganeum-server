@@ -27,7 +27,7 @@ import org.springframework.test.web.servlet.ResultActions;
 class SocialLoginApiTest extends IntegrationTestSupport {
 
     static final long MEMBER_NUMBER = 4123456789L;
-    static final String MEMBER_ONLY = "/api/v1/users/me";
+    static final String MEMBER_ONLY_ENDPOINT = "/api/v1/users/me";
 
     @Autowired
     AccountRepository accountRepository;
@@ -88,7 +88,7 @@ class SocialLoginApiTest extends IntegrationTestSupport {
                 .extracting(RefreshToken::getAccountId)
                 .isEqualTo(memberId);
         String accessToken = JsonPath.read(responseBody, "$.data.accessToken");
-        mockMvc.perform(get(MEMBER_ONLY).header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
+        mockMvc.perform(get(MEMBER_ONLY_ENDPOINT).header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
                 .andExpect(status().isNotFound());
     }
 

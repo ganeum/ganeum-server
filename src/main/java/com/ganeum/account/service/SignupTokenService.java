@@ -19,8 +19,8 @@ import org.springframework.stereotype.Service;
 @Service
 public class SignupTokenService {
 
-    static final String TOKEN_PREFIX = "sut_";
-    static final Duration TOKEN_LIFETIME = Duration.ofMinutes(10);
+    static final String SIGNUP_TOKEN_PREFIX = "sut_";
+    static final Duration SIGNUP_TOKEN_LIFETIME = Duration.ofMinutes(10);
 
     // access 토큰과 서명 키가 같다. 종류를 구분하지 않으면 소셜 회원번호가 가늠 계정 id로 읽혀 남의 계정으로 인증된다.
     private static final JwsHeader HEADER =
@@ -43,9 +43,9 @@ public class SignupTokenService {
                 .subject(providerSubject)
                 .claim("provider", provider.name())
                 .issuedAt(issuedAt)
-                .expiresAt(issuedAt.plus(TOKEN_LIFETIME));
+                .expiresAt(issuedAt.plus(SIGNUP_TOKEN_LIFETIME));
         email.ifPresent(address -> claims.claim("email", address));
-        return TOKEN_PREFIX
+        return SIGNUP_TOKEN_PREFIX
                 + jwtEncoder
                         .encode(JwtEncoderParameters.from(HEADER, claims.build()))
                         .getTokenValue();

@@ -31,6 +31,8 @@ public class RefreshToken {
     @Column(length = 32)
     private byte[] tokenHash;
 
+    // 한 번 로그인한 뒤 이어서 발급되는 refresh 토큰들이 함께 쓰는 번호다. 토큰을 새로 바꿔 줄 때도 이 값을 물려준다.
+    // 이미 쓴 토큰이 다시 들어오면 유출로 보고, 이 번호가 같은 토큰을 한꺼번에 폐기하려고 둔다.
     @JdbcTypeCode(SqlTypes.BINARY)
     @Column(length = 16)
     private UUID familyId;

@@ -16,13 +16,22 @@ class IdCursorTest {
     @ParameterizedTest
     @ValueSource(longs = {1L, 232L, 999_999_999_999_999_999L})
     void decodeReturnsTheEncodedId(long lastId) {
-        assertThat(IdCursor.decode(IdCursor.encode(lastId))).isEqualTo(lastId);
+        // when
+        String cursor = IdCursor.encode(lastId);
+        long decodedId = IdCursor.decode(cursor);
+
+        // then
+        assertThat(decodedId).isEqualTo(lastId);
     }
 
     @ParameterizedTest
     @NullAndEmptySource
     void missingCursorStartsFromTheBeginning(String cursor) {
-        assertThat(IdCursor.decode(cursor)).isZero();
+        // when
+        long decodedId = IdCursor.decode(cursor);
+
+        // then
+        assertThat(decodedId).isZero();
     }
 
     @ParameterizedTest
@@ -35,15 +44,18 @@ class IdCursorTest {
                 "{\"id\":9223372036854775808}"
             })
     void brokenCursorIsValidationError(String cursorJson) {
+        // given
         String cursor =
                 Base64.getUrlEncoder().withoutPadding().encodeToString(cursorJson.getBytes(StandardCharsets.UTF_8));
 
+        // when, then
         assertValidationError(cursor);
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"not-base64!", "eyJpZCI6M30=="})
     void cursorThatIsNotBase64IsValidationError(String cursor) {
+        // when, then
         assertValidationError(cursor);
     }
 

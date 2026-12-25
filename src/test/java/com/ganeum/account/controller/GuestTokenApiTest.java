@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.RequestBuilder;
+import org.springframework.test.web.servlet.ResultActions;
 
 class GuestTokenApiTest extends IntegrationTestSupport {
 
@@ -31,10 +32,14 @@ class GuestTokenApiTest extends IntegrationTestSupport {
 
     @Test
     void issuesTokenAndStoresOnlyItsHash() throws Exception {
+        // given
         Instant before = Instant.now();
 
-        String responseBody = mockMvc.perform(issueWithDeviceId(DEVICE_ID))
-                .andExpect(status().isCreated())
+        // when
+        ResultActions response = mockMvc.perform(issueWithDeviceId(DEVICE_ID));
+
+        // then
+        String responseBody = response.andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success").value(true))
                 .andReturn()
                 .getResponse()
@@ -57,6 +62,7 @@ class GuestTokenApiTest extends IntegrationTestSupport {
 
     @Test
     void sameDeviceGetsNewAccountEachTime() throws Exception {
+        // when
         String first = mockMvc.perform(issueWithDeviceId(DEVICE_ID))
                 .andReturn()
                 .getResponse()
@@ -66,6 +72,7 @@ class GuestTokenApiTest extends IntegrationTestSupport {
                 .getResponse()
                 .getContentAsString();
 
+        // then
         List<Account> accounts = accountRepository.findAll();
         assertThat(accounts).hasSize(2);
         assertThat((String) JsonPath.read(first, "$.data.guestToken"))
@@ -74,18 +81,22 @@ class GuestTokenApiTest extends IntegrationTestSupport {
 
     @Test
     void missingDeviceIdIsValidationError() throws Exception {
-        mockMvc.perform(issueRaw("{}"))
-                .andExpect(status().isBadRequest())
+        // when
+        ResultActions response = mockMvc.perform(issueRaw("{}"));
+
+        // then
+        response.andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("ERR_VALIDATION"))
                 .andExpect(jsonPath("$.errors[0].field").value("deviceId"));
     }
 
     @Test
     void malformedDeviceIdIsValidationError() throws Exception {
-        mockMvc.perform(issueWithDeviceId("not-a-uuid"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("ERR_VALIDATION"));
+        // when
+        ResultActions response = mockMvc.perform(issueWithDeviceId("not-a-uuid"));
 
+        // then
+        response.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("ERR_VALIDATION"));
         assertThat(accountRepository.count()).isZero();
     }
 

@@ -5,13 +5,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.test.web.servlet.ResultActions;
 
 class HealthCheckTest extends IntegrationTestSupport {
 
     @Test
     void healthIsUp() throws Exception {
-        mockMvc.perform(get("/actuator/health"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("UP"));
+        // when
+        ResultActions response = mockMvc.perform(get("/actuator/health"));
+
+        // then
+        response.andExpect(status().isOk()).andExpect(jsonPath("$.status").value("UP"));
     }
 }

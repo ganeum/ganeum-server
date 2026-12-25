@@ -26,12 +26,16 @@ class BookmarkListApiTest extends BookmarkApiTestSupport {
     @Test
     @DisplayName("품목 목록에는 품목 북마크만 최신순으로 나온다")
     void itemListHasOnlyItemBookmarksNewestFirst() throws Exception {
+        // given
         int egg = addItemAndGetId(EGG_30);
         int ramen = addItemAndGetId(RAMEN_5);
         addProductAndGetId(SHIN_RAMEN);
 
-        listBookmarks(token, ITEMS)
-                .andExpect(status().isOk())
+        // when
+        ResultActions response = listBookmarks(token, ITEMS);
+
+        // then
+        response.andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items[*].id").value(contains(ramen, egg)))
                 .andExpect(jsonPath("$.data.items[*].type").value(contains("ITEM", "ITEM")))
                 .andExpect(jsonPath("$.data.items[0].label").value("라면 5개"))
@@ -49,12 +53,16 @@ class BookmarkListApiTest extends BookmarkApiTestSupport {
     @Test
     @DisplayName("상품 목록에는 상품 북마크만 최신순으로 나온다")
     void productListHasOnlyProductBookmarksNewestFirst() throws Exception {
+        // given
         int ramenPair = addProductAndGetId(SHIN_RAMEN_PAIR);
         int egg = addProductAndGetId(GRADED_EGG);
         addItemAndGetId(EGG_30);
 
-        listBookmarks(token, PRODUCTS)
-                .andExpect(status().isOk())
+        // when
+        ResultActions response = listBookmarks(token, PRODUCTS);
+
+        // then
+        response.andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items[*].id").value(contains(egg, ramenPair)))
                 .andExpect(jsonPath("$.data.items[*].type").value(contains("PRODUCT", "PRODUCT")))
                 .andExpect(jsonPath("$.data.items[0].label").value("계란 등급란 10구"))
@@ -72,59 +80,79 @@ class BookmarkListApiTest extends BookmarkApiTestSupport {
     @Test
     @DisplayName("목록의 저장 시각은 추가할 때 받은 시각과 같다")
     void listedCreatedAtMatchesTheAddResponse() throws Exception {
+        // given
         String itemCreatedAt = read(addItem(token, EGG_30), "$.data.createdAt");
         String productCreatedAt = read(addProduct(token, SHIN_RAMEN), "$.data.createdAt");
 
-        listBookmarks(token, ITEMS)
-                .andExpect(jsonPath("$.data.items[0].createdAt").value(itemCreatedAt));
-        listBookmarks(token, PRODUCTS)
-                .andExpect(jsonPath("$.data.items[0].createdAt").value(productCreatedAt));
+        // when
+        ResultActions itemList = listBookmarks(token, ITEMS);
+        ResultActions productList = listBookmarks(token, PRODUCTS);
+
+        // then
+        itemList.andExpect(jsonPath("$.data.items[0].createdAt").value(itemCreatedAt));
+        productList.andExpect(jsonPath("$.data.items[0].createdAt").value(productCreatedAt));
     }
 
     @Test
     @DisplayName("몇 개씩 읽어도 끝까지 넘기면 빠지거나 겹치는 북마크가 없다")
     void pagingNeitherSkipsNorRepeats() throws Exception {
+        // given
         List<Integer> items = List.of(addItemAndGetId(EGG_30), addItemAndGetId(EGG_10), addItemAndGetId(RAMEN_5));
         List<Integer> products = List.of(
                 addProductAndGetId(SHIN_RAMEN), addProductAndGetId(SHIN_RAMEN_PAIR), addProductAndGetId(GRADED_EGG));
 
         for (int limit : new int[] {1, 2, 3, 100}) {
-            assertThat(listAllPages(ITEMS, limit)).as("limit %d", limit).isEqualTo(items.reversed());
-            assertThat(listAllPages(PRODUCTS, limit)).as("limit %d", limit).isEqualTo(products.reversed());
+            // when
+            List<Integer> listedItems = listAllPages(ITEMS, limit);
+            List<Integer> listedProducts = listAllPages(PRODUCTS, limit);
+
+            // then
+            assertThat(listedItems).as("limit %d", limit).isEqualTo(items.reversed());
+            assertThat(listedProducts).as("limit %d", limit).isEqualTo(products.reversed());
         }
     }
 
     @Test
     @DisplayName("상품, 품목, 카테고리가 판매 중지돼도 목록에 남고 판매 중지로 표시된다")
     void retiredTargetsStayInTheListMarkedRetired() throws Exception {
+        // given
         addItemAndGetId(EGG_30);
         addItemAndGetId(RAMEN_5);
         addProductAndGetId(SHIN_RAMEN);
         addProductAndGetId(GRADED_EGG);
 
+        // when: 상품을 판매 중지한다
         dslContext
                 .update(PRODUCT)
                 .set(PRODUCT.RETIRED, true)
                 .where(PRODUCT.ID.eq(SHIN_RAMEN_ID))
                 .execute();
+
+        // then
         assertThat(retiredByLabel())
                 .containsExactlyInAnyOrderEntriesOf(
                         Map.of("계란 30구", false, "라면 5개", false, "신라면(5개입)", true, "계란 등급란 10구", false));
 
+        // when: 품목을 판매 중지한다
         dslContext
                 .update(ITEM)
                 .set(ITEM.RETIRED, true)
                 .where(ITEM.ID.eq(EGG_ID))
                 .execute();
+
+        // then
         assertThat(retiredByLabel())
                 .containsExactlyInAnyOrderEntriesOf(
                         Map.of("계란 30구", true, "라면 5개", false, "신라면(5개입)", true, "계란 등급란 10구", true));
 
+        // when: 카테고리를 판매 중지한다
         dslContext
                 .update(CATEGORY)
                 .set(CATEGORY.RETIRED, true)
                 .where(CATEGORY.ID.eq(PROCESSED_FOOD_ID))
                 .execute();
+
+        // then
         assertThat(retiredByLabel())
                 .containsExactlyInAnyOrderEntriesOf(
                         Map.of("계란 30구", true, "라면 5개", true, "신라면(5개입)", true, "계란 등급란 10구", true));
@@ -133,25 +161,35 @@ class BookmarkListApiTest extends BookmarkApiTestSupport {
     @Test
     @DisplayName("다른 계정에는 내 북마크가 보이지 않는다")
     void otherAccountDoesNotSeeMyBookmarks() throws Exception {
+        // given
         String otherToken = issueGuestToken();
-
         addItem(token, EGG_30);
         addItem(otherToken, RAMEN_5);
         addProduct(token, SHIN_RAMEN);
         addProduct(otherToken, GRADED_EGG);
 
-        assertThat(labels(token, ITEMS)).containsExactly("계란 30구");
-        assertThat(labels(otherToken, ITEMS)).containsExactly("라면 5개");
-        assertThat(labels(token, PRODUCTS)).containsExactly("신라면(5개입)");
-        assertThat(labels(otherToken, PRODUCTS)).containsExactly("계란 등급란 10구");
+        // when
+        List<String> myItems = labels(token, ITEMS);
+        List<String> otherItems = labels(otherToken, ITEMS);
+        List<String> myProducts = labels(token, PRODUCTS);
+        List<String> otherProducts = labels(otherToken, PRODUCTS);
+
+        // then
+        assertThat(myItems).containsExactly("계란 30구");
+        assertThat(otherItems).containsExactly("라면 5개");
+        assertThat(myProducts).containsExactly("신라면(5개입)");
+        assertThat(otherProducts).containsExactly("계란 등급란 10구");
     }
 
     @Test
     @DisplayName("북마크가 없으면 빈 목록이고 다음 페이지도 없다")
     void emptyListHasNoNextCursor() throws Exception {
         for (String path : List.of(ITEMS, PRODUCTS)) {
-            listBookmarks(token, path)
-                    .andExpect(status().isOk())
+            // when
+            ResultActions response = listBookmarks(token, path);
+
+            // then
+            response.andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.items").isEmpty())
                     .andExpect(jsonPath("$.data.nextCursor").value(nullValue()));
         }
@@ -161,11 +199,17 @@ class BookmarkListApiTest extends BookmarkApiTestSupport {
     @DisplayName("잘못된 cursor나 범위를 벗어난 limit은 400이다")
     void brokenCursorOrLimitIsValidationError() throws Exception {
         for (String path : List.of(ITEMS, PRODUCTS)) {
-            send(token, get(path).param("cursor", "not-a-cursor"))
+            // when
+            ResultActions brokenCursor = send(token, get(path).param("cursor", "not-a-cursor"));
+            ResultActions tooSmallLimit = send(token, get(path).param("limit", "0"));
+            ResultActions tooLargeLimit = send(token, get(path).param("limit", "101"));
+
+            // then
+            brokenCursor
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value("ERR_VALIDATION"));
-            for (String limit : List.of("0", "101")) {
-                send(token, get(path).param("limit", limit))
+            for (ResultActions limitOutOfRange : List.of(tooSmallLimit, tooLargeLimit)) {
+                limitOutOfRange
                         .andExpect(status().isBadRequest())
                         .andExpect(jsonPath("$.code").value("ERR_VALIDATION"))
                         .andExpect(jsonPath("$.errors[0].field").value("limit"));

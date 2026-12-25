@@ -26,6 +26,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -45,25 +46,34 @@ class ApiResponseFormatTest {
 
     @Test
     void successIsWrappedInData() throws Exception {
-        mockMvc.perform(get("/test-only/sample"))
-                .andExpect(status().isOk())
+        // when
+        ResultActions response = mockMvc.perform(get("/test-only/sample"));
+
+        // then
+        response.andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.name").value("계란"));
     }
 
     @Test
     void instantIsWrittenInKoreanTimeAndDateAsIsoDate() throws Exception {
-        mockMvc.perform(get("/test-only/sample"))
-                .andExpect(jsonPath("$.data.createdAt").value("2026-11-24T10:31:00+09:00"))
+        // when
+        ResultActions response = mockMvc.perform(get("/test-only/sample"));
+
+        // then
+        response.andExpect(jsonPath("$.data.createdAt").value("2026-11-24T10:31:00+09:00"))
                 .andExpect(jsonPath("$.data.asOf").value("2026-11-06"));
     }
 
     @Test
     void createdKeepsLocationAndWrapsBody() throws Exception {
-        mockMvc.perform(post("/test-only/sample")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\": \"계란\", \"price\": 8700}"))
-                .andExpect(status().isCreated())
+        // when
+        ResultActions response = mockMvc.perform(post("/test-only/sample")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"계란\", \"price\": 8700}"));
+
+        // then
+        response.andExpect(status().isCreated())
                 .andExpect(header().string("Location", "/test-only/sample/1"))
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.name").value("계란"));
@@ -71,15 +81,20 @@ class ApiResponseFormatTest {
 
     @Test
     void noContentHasNoBody() throws Exception {
-        mockMvc.perform(delete("/test-only/sample"))
-                .andExpect(status().isNoContent())
-                .andExpect(content().string(""));
+        // when
+        ResultActions response = mockMvc.perform(delete("/test-only/sample"));
+
+        // then
+        response.andExpect(status().isNoContent()).andExpect(content().string(""));
     }
 
     @Test
     void apiExceptionBecomesProblemDetailWithCode() throws Exception {
-        mockMvc.perform(get("/test-only/missing"))
-                .andExpect(status().isNotFound())
+        // when
+        ResultActions response = mockMvc.perform(get("/test-only/missing"));
+
+        // then
+        response.andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.code").value("ERR_NOT_FOUND"))
                 .andExpect(jsonPath("$.status").value(404))
@@ -90,10 +105,13 @@ class ApiResponseFormatTest {
 
     @Test
     void invalidBodyListsEachField() throws Exception {
-        mockMvc.perform(post("/test-only/sample")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\": \"\", \"price\": 0}"))
-                .andExpect(status().isBadRequest())
+        // when
+        ResultActions response = mockMvc.perform(post("/test-only/sample")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"\", \"price\": 0}"));
+
+        // then
+        response.andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.code").value("ERR_VALIDATION"))
                 .andExpect(jsonPath("$.errors.length()").value(2))
@@ -103,8 +121,11 @@ class ApiResponseFormatTest {
 
     @Test
     void invalidQueryParameterListsItsName() throws Exception {
-        mockMvc.perform(get("/test-only/page").param("limit", "0"))
-                .andExpect(status().isBadRequest())
+        // when
+        ResultActions response = mockMvc.perform(get("/test-only/page").param("limit", "0"));
+
+        // then
+        response.andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("ERR_VALIDATION"))
                 .andExpect(jsonPath("$.errors[0].field").value("limit"))
                 .andExpect(jsonPath("$.errors[0].message").value("1 이상이어야 해요."));
@@ -112,10 +133,13 @@ class ApiResponseFormatTest {
 
     @Test
     void unreadableJsonIsValidationError() throws Exception {
-        mockMvc.perform(post("/test-only/sample")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{not json"))
-                .andExpect(status().isBadRequest())
+        // when
+        ResultActions response = mockMvc.perform(post("/test-only/sample")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{not json"));
+
+        // then
+        response.andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.code").value("ERR_VALIDATION"))
                 .andExpect(jsonPath("$.detail").value("입력값을 확인해 주세요."));
@@ -123,16 +147,22 @@ class ApiResponseFormatTest {
 
     @Test
     void unknownPathIsNotFound() throws Exception {
-        mockMvc.perform(get("/test-only/nowhere"))
-                .andExpect(status().isNotFound())
+        // when
+        ResultActions response = mockMvc.perform(get("/test-only/nowhere"));
+
+        // then
+        response.andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.code").value("ERR_NOT_FOUND"));
     }
 
     @Test
     void unexpectedErrorHidesInternalMessage() throws Exception {
-        mockMvc.perform(get("/test-only/boom"))
-                .andExpect(status().isInternalServerError())
+        // when
+        ResultActions response = mockMvc.perform(get("/test-only/boom"));
+
+        // then
+        response.andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.code").value("ERR_INTERNAL"))
                 .andExpect(jsonPath("$.detail").value("잠시 후 다시 시도해 주세요."))
                 .andExpect(content().string(not(containsString("secret"))));

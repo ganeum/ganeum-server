@@ -30,9 +30,11 @@ class CatalogSearchEvaluationTest extends IntegrationTestSupport {
 
     @Test
     void recallOnTheEvaluationSetStaysAboveTheBaseline() throws IOException {
+        // given
         CatalogFixture.load(dslContext);
         catalogSearchService.rebuild();
 
+        // when
         Map<String, GroupResult> resultsByGroup = new LinkedHashMap<>();
         List<String> misses = new ArrayList<>();
         for (EvaluationCase evaluationCase : readEvaluationSet()) {
@@ -48,6 +50,7 @@ class CatalogSearchEvaluationTest extends IntegrationTestSupport {
             }
         }
 
+        // then: 기준을 넘더라도 고치기 전과 비교할 수 있게 결과를 출력한다
         GroupResult total = new GroupResult();
         resultsByGroup.values().forEach(total::addAll);
         StringBuilder report = new StringBuilder();

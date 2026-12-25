@@ -82,7 +82,11 @@ class ItemApiTest extends IntegrationTestSupport {
 
     @Test
     void walksAllActiveItemsPageByPageWithNextCursor() throws Exception {
-        String first = items("?limit=3")
+        // when: 첫 페이지를 읽는다
+        ResultActions firstPage = items("?limit=3");
+
+        // then
+        String firstPageBody = firstPage
                 .andExpect(status().isOk())
                 .andExpect(header().string("X-Catalog-Version", "8e47df3"))
                 .andExpect(jsonPath("$.data.items[*].id").value(contains(1, 2, 10)))
@@ -92,10 +96,13 @@ class ItemApiTest extends IntegrationTestSupport {
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
-        String cursor = JsonPath.read(first, "$.data.nextCursor");
+        String cursor = JsonPath.read(firstPageBody, "$.data.nextCursor");
 
-        items("?limit=3&cursor=" + cursor)
-                .andExpect(status().isOk())
+        // when: 받은 cursor로 다음 페이지를 읽는다
+        ResultActions nextPage = items("?limit=3&cursor=" + cursor);
+
+        // then
+        nextPage.andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items[*].id").value(contains(11)))
                 .andExpect(jsonPath("$.data.items[0].productCount").value(1))
                 .andExpect(jsonPath("$.data.nextCursor").value(nullValue()));
@@ -103,26 +110,36 @@ class ItemApiTest extends IntegrationTestSupport {
 
     @Test
     void filtersByCategory() throws Exception {
-        items("?categoryId=6")
-                .andExpect(status().isOk())
+        // when
+        ResultActions response = items("?categoryId=6");
+
+        // then
+        response.andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items[*].id").value(contains(10, 11)))
                 .andExpect(jsonPath("$.data.items[0].judgeSource").value("CHAMGAGYEOK"));
     }
 
     @Test
     void limitOutOfRangeIsValidationError() throws Exception {
-        items("?limit=0")
+        // when
+        ResultActions tooSmallLimit = items("?limit=0");
+        ResultActions tooLargeLimit = items("?limit=301");
+
+        // then
+        tooSmallLimit
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("ERR_VALIDATION"))
                 .andExpect(jsonPath("$.errors[0].field").value("limit"));
-        items("?limit=301").andExpect(status().isBadRequest());
+        tooLargeLimit.andExpect(status().isBadRequest());
     }
 
     @Test
     void brokenCursorIsValidationError() throws Exception {
-        items("?cursor=not-a-cursor")
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("ERR_VALIDATION"));
+        // when
+        ResultActions response = items("?cursor=not-a-cursor");
+
+        // then
+        response.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("ERR_VALIDATION"));
     }
 
     private ResultActions items(String query) throws Exception {

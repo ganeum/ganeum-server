@@ -32,8 +32,10 @@ class SearchIndexSnapshotTest {
 
     @Test
     void aliasEqualToQueryPutsTheItemAboveItsProducts() {
+        // when
         List<SearchResult> results = snapshot.search("달걀", null, 10);
 
+        // then
         assertThat(results)
                 .extracting(
                         SearchResult::type,
@@ -48,19 +50,23 @@ class SearchIndexSnapshotTest {
 
     @Test
     void queryContainingAnAliasMatchesThatAlias() {
+        // when
         SearchResult egg = snapshot.search("국산달걀", null, 10).stream()
                 .filter(result -> result.type() == SearchResultType.ITEM)
                 .findFirst()
                 .orElseThrow();
 
+        // then
         assertThat(egg.item().id()).isEqualTo(3);
         assertThat(egg.match()).isEqualTo(MatchType.ALIAS);
     }
 
     @Test
     void productNameMatchCarriesItsItemAndSize() {
+        // when
         SearchResult first = snapshot.search("신라면", null, 10).getFirst();
 
+        // then
         assertThat(first.type()).isEqualTo(SearchResultType.PRODUCT);
         assertThat(first.match()).isEqualTo(MatchType.EXACT);
         assertThat(first.product().id()).isEqualTo(10);
@@ -70,38 +76,55 @@ class SearchIndexSnapshotTest {
 
     @Test
     void singleCharacterQueryFindsNamesContainingIt() {
-        assertThat(snapshot.search("콜", null, 10))
-                .extracting(result -> result.item().id())
-                .containsExactly(4L, 5L);
+        // when
+        List<SearchResult> results = snapshot.search("콜", null, 10);
+
+        // then
+        assertThat(results).extracting(result -> result.item().id()).containsExactly(4L, 5L);
     }
 
     @Test
     void sharedGramsWithoutTheWholeQueryAreFuzzy() {
+        // when
         SearchResult cupRamyun = snapshot.search("컵면", null, 10).getFirst();
 
+        // then
         assertThat(cupRamyun.item().id()).isEqualTo(2);
         assertThat(cupRamyun.match()).isEqualTo(MatchType.FUZZY);
     }
 
     @Test
     void itemComesBeforeProductWithTheSameScore() {
-        assertThat(snapshot.search("두부", null, 10))
+        // when
+        List<SearchResult> results = snapshot.search("두부", null, 10);
+
+        // then
+        assertThat(results)
                 .extracting(SearchResult::type, SearchResult::score)
                 .containsExactly(tuple(SearchResultType.ITEM, 1.0), tuple(SearchResultType.PRODUCT, 1.0));
     }
 
     @Test
     void productWithoutItsItemIsNotIndexed() {
-        assertThat(snapshot.search("주인 없는 상품", null, 10)).isEmpty();
+        // when
+        List<SearchResult> results = snapshot.search("주인 없는 상품", null, 10);
+
+        // then
+        assertThat(results).isEmpty();
     }
 
     @Test
     void releasedSnapshotCannotBeRetainedAgain() {
+        // given
         SearchIndexSnapshot other = SearchIndexSnapshot.build("other", ITEMS, PRODUCTS);
         assertThat(other.tryRetain()).isTrue();
         other.release();
         other.release();
 
-        assertThat(other.tryRetain()).isFalse();
+        // when
+        boolean retainedAgain = other.tryRetain();
+
+        // then
+        assertThat(retainedAgain).isFalse();
     }
 }

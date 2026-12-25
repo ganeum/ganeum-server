@@ -26,8 +26,11 @@ class BookmarkAddApiTest extends BookmarkApiTestSupport {
     @Test
     @DisplayName("같은 품목 북마크는 처음에만 201로 만들고, 다시 보내면 200으로 있던 것을 준다")
     void sameItemBookmarkIsCreatedOnceThenReturnedWith200() throws Exception {
-        ResultActions created = addItem(token, EGG_30)
-                .andExpect(status().isCreated())
+        // when: 처음 저장한다
+        ResultActions created = addItem(token, EGG_30);
+
+        // then
+        created.andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.type").value("ITEM"))
                 .andExpect(jsonPath("$.data.label").value("계란 30구"))
                 .andExpect(jsonPath("$.data.item.id").value(EGG_ID))
@@ -43,10 +46,14 @@ class BookmarkAddApiTest extends BookmarkApiTestSupport {
         String createdAt = read(created, "$.data.createdAt");
         created.andExpect(header().string(HttpHeaders.LOCATION, endsWith(ITEMS + "/" + id)));
 
+        // when: 같은 북마크를 표기만 바꿔 다시 저장한다
         String sameBookmarkWrittenDifferently = """
                 {"itemId": 50, "size": {"amount": 30.00, "unit": "EA"}, "quantity": 1}
                 """;
-        addItem(token, sameBookmarkWrittenDifferently)
+        ResultActions savedAgain = addItem(token, sameBookmarkWrittenDifferently);
+
+        // then
+        savedAgain
                 .andExpect(status().isOk())
                 .andExpect(header().doesNotExist(HttpHeaders.LOCATION))
                 .andExpect(jsonPath("$.data.id").value(id))
@@ -58,8 +65,11 @@ class BookmarkAddApiTest extends BookmarkApiTestSupport {
     @Test
     @DisplayName("상품 북마크의 크기는 상품의 용량이고, 묶음 수가 다르면 다른 북마크다")
     void productBookmarkUsesProductSize() throws Exception {
-        ResultActions created = addProduct(token, SHIN_RAMEN)
-                .andExpect(status().isCreated())
+        // when: 상품을 처음 저장한다
+        ResultActions created = addProduct(token, SHIN_RAMEN);
+
+        // then
+        created.andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.type").value("PRODUCT"))
                 .andExpect(jsonPath("$.data.label").value("신라면(5개입)"))
                 .andExpect(jsonPath("$.data.item.id").value(RAMEN_ID))
@@ -71,40 +81,55 @@ class BookmarkAddApiTest extends BookmarkApiTestSupport {
         int id = read(created, "$.data.id");
         created.andExpect(header().string(HttpHeaders.LOCATION, endsWith(PRODUCTS + "/" + id)));
 
-        addProduct(token, productBookmark(SHIN_RAMEN_ID, 1))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.id").value(id));
-        addProduct(token, SHIN_RAMEN_PAIR)
+        // when: 묶음 수가 같은 것, 다른 것, 용량이 없는 상품을 차례로 저장한다
+        ResultActions sameQuantity = addProduct(token, productBookmark(SHIN_RAMEN_ID, 1));
+        ResultActions otherQuantity = addProduct(token, SHIN_RAMEN_PAIR);
+        ResultActions productWithoutSize = addProduct(token, GRADED_EGG);
+
+        // then
+        sameQuantity.andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(id));
+        otherQuantity
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.label").value("신라면(5개입) × 2"))
                 .andExpect(jsonPath("$.data.quantity").value(2));
-        addProduct(token, GRADED_EGG)
+        productWithoutSize
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.size").value(nullValue()));
-
         assertThat(dslContext.fetchCount(BOOKMARK_PRODUCT)).isEqualTo(3);
     }
 
     @Test
     @DisplayName("다른 계정이 같은 것을 저장하면 그 계정의 북마크가 따로 생긴다")
     void anotherAccountGetsItsOwnBookmark() throws Exception {
+        // given
         String otherToken = issueGuestToken();
 
-        addItem(token, EGG_30).andExpect(status().isCreated());
-        addItem(otherToken, EGG_30).andExpect(status().isCreated());
+        // when
+        ResultActions myResponse = addItem(token, EGG_30);
+        ResultActions otherResponse = addItem(otherToken, EGG_30);
 
+        // then
+        myResponse.andExpect(status().isCreated());
+        otherResponse.andExpect(status().isCreated());
         assertThat(dslContext.fetchCount(BOOKMARK_ITEM)).isEqualTo(2);
     }
 
     @Test
     @DisplayName("없거나 판매 중지된 품목과 상품은 404다")
     void missingOrRetiredTargetIsNotFound() throws Exception {
-        addItem(token, itemBookmark(MISSING_ID, 1, "EA"))
+        // when
+        ResultActions missingItem = addItem(token, itemBookmark(MISSING_ID, 1, "EA"));
+        ResultActions retiredItem = addItem(token, itemBookmark(RETIRED_ITEM_ID, 1, "EA"));
+        ResultActions missingProduct = addProduct(token, productBookmark(MISSING_ID));
+        ResultActions retiredProduct = addProduct(token, productBookmark(RETIRED_PRODUCT_ID));
+
+        // then
+        missingItem
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("ERR_NOT_FOUND"));
-        addItem(token, itemBookmark(RETIRED_ITEM_ID, 1, "EA")).andExpect(status().isNotFound());
-        addProduct(token, productBookmark(MISSING_ID)).andExpect(status().isNotFound());
-        addProduct(token, productBookmark(RETIRED_PRODUCT_ID)).andExpect(status().isNotFound());
+        retiredItem.andExpect(status().isNotFound());
+        missingProduct.andExpect(status().isNotFound());
+        retiredProduct.andExpect(status().isNotFound());
     }
 
     @ParameterizedTest(name = "{0}: {1}", quoteTextArguments = false)
@@ -118,8 +143,11 @@ class BookmarkAddApiTest extends BookmarkApiTestSupport {
             """)
     @DisplayName("잘못된 입력은 400이고, 어느 필드가 틀렸는지 알려 준다")
     void invalidInputIsValidationErrorOnThatField(String invalidField, String requestBody) throws Exception {
-        addItem(token, requestBody)
-                .andExpect(status().isBadRequest())
+        // when
+        ResultActions response = addItem(token, requestBody);
+
+        // then
+        response.andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("ERR_VALIDATION"))
                 .andExpect(jsonPath("$.errors[0].field").value(invalidField));
 
@@ -129,9 +157,13 @@ class BookmarkAddApiTest extends BookmarkApiTestSupport {
     @Test
     @DisplayName("같은 요청이 동시에 와도 하나만 만들고, 모두 같은 북마크를 준다")
     void concurrentSameRequestsCreateOneRow() throws Exception {
+        // when
+        List<MockHttpServletResponse> responses = sendAtTheSameTime(8, () -> addItem(token, EGG_30));
+
+        // then
         List<Integer> statuses = new ArrayList<>();
         List<Integer> ids = new ArrayList<>();
-        for (MockHttpServletResponse response : sendAtTheSameTime(8, () -> addItem(token, EGG_30))) {
+        for (MockHttpServletResponse response : responses) {
             statuses.add(response.getStatus());
             ids.add(JsonPath.read(response.getContentAsString(), "$.data.id"));
         }

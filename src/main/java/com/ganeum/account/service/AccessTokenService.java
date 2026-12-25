@@ -24,7 +24,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class AccessTokenService {
 
-    static final Duration TOKEN_LIFETIME = Duration.ofHours(1);
+    static final Duration ACCESS_TOKEN_LIFETIME = Duration.ofHours(1);
 
     private final Clock clock;
     private final JwtEncoder jwtEncoder;
@@ -39,7 +39,8 @@ public class AccessTokenService {
         this.jwtDecoder = NimbusJwtDecoder.withSecretKey(signingKey)
                 .macAlgorithm(MacAlgorithm.HS256)
                 .build();
-        // 발급과 확인을 같은 서버가 해서, 기본값인 60초 오차 허용이 필요 없다.
+        // 기본 설정은 서버마다 시계가 조금씩 다를 때를 대비해 만료된 토큰도 60초 동안 더 받아 준다.
+        // 여기서는 발급한 서버가 직접 확인하므로 0초로 바꿔, 만료되면 바로 거절한다.
         JwtTimestampValidator expiryValidator = new JwtTimestampValidator(Duration.ZERO);
         expiryValidator.setClock(clock);
         jwtDecoder.setJwtValidator(expiryValidator);
@@ -50,16 +51,18 @@ public class AccessTokenService {
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .subject(accountId.toString())
                 .issuedAt(issuedAt)
-                .expiresAt(issuedAt.plus(TOKEN_LIFETIME))
+                .expiresAt(issuedAt.plus(ACCESS_TOKEN_LIFETIME))
                 .build();
         return jwtEncoder.encode(JwtEncoderParameters.from(claims)).getTokenValue();
     }
 
-    public Optional<LoginAccount> findAccountByValidToken(String token) {
+    public Optional<LoginAccount> findAccountByValidToken(String accessToken) {
         try {
-            Jwt accessToken = jwtDecoder.decode(token);
-            return Optional.of(new LoginAccount(Long.valueOf(accessToken.getSubject()), AccountRole.MEMBER));
+            Jwt verifiedJwt = jwtDecoder.decode(accessToken);
+            return Optional.of(new LoginAccount(Long.valueOf(verifiedJwt.getSubject()), AccountRole.MEMBER));
         } catch (JwtException exception) {
+            // 만료됐거나 위조된 토큰은 토큰이 없는 것과 똑같이 다룬다. 예외를 그대로 던지면
+            // 로그인처럼 토큰이 필요 없는 요청도, 틀린 토큰이 붙어 있다는 이유로 401이 된다.
             return Optional.empty();
         }
     }

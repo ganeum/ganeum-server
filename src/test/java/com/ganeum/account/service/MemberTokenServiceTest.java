@@ -28,17 +28,17 @@ class MemberTokenServiceTest extends IntegrationTestSupport {
     @Test
     @DisplayName("refresh 토큰은 해시만 저장하고 30일 동안 유효하다")
     void storesOnlyRefreshTokenHashFor30Days() throws Exception {
-        Instant before = Instant.now();
+        Instant beforeIssue = Instant.now();
 
-        MemberTokens tokens = memberTokenService.issueTokens(MEMBER_ID);
+        MemberTokens issuedTokens = memberTokenService.issueTokens(MEMBER_ID);
 
-        RefreshToken saved = refreshTokenRepository.findAll().getFirst();
-        assertThat(tokens.refreshToken()).startsWith("rt_").hasSizeGreaterThan(40);
-        assertThat(saved.getTokenHash()).isEqualTo(sha256(tokens.refreshToken()));
-        assertThat(saved.getAccountId()).isEqualTo(MEMBER_ID);
-        assertThat(saved.getExpiresAt())
+        RefreshToken savedRefreshToken = refreshTokenRepository.findAll().getFirst();
+        assertThat(issuedTokens.refreshToken()).startsWith("rt_").hasSizeGreaterThan(40);
+        assertThat(savedRefreshToken.getTokenHash()).isEqualTo(sha256(issuedTokens.refreshToken()));
+        assertThat(savedRefreshToken.getAccountId()).isEqualTo(MEMBER_ID);
+        assertThat(savedRefreshToken.getExpiresAt())
                 .isBetween(
-                        before.plus(Duration.ofDays(30)).minusSeconds(1),
+                        beforeIssue.plus(Duration.ofDays(30)).minusSeconds(1),
                         Instant.now().plus(Duration.ofDays(30)).plusSeconds(1));
     }
 

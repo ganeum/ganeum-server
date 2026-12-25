@@ -42,8 +42,11 @@ class AuthenticationTest extends IntegrationTestSupport {
 
     @Test
     void requestWithoutTokenIsUnauthenticated() throws Exception {
-        mockMvc.perform(get(TOKEN_REQUIRED_ENDPOINT))
-                .andExpect(status().isUnauthorized())
+        // when
+        ResultActions response = mockMvc.perform(get(TOKEN_REQUIRED_ENDPOINT));
+
+        // then
+        response.andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.code").value("ERR_UNAUTHENTICATED"))
                 .andExpect(jsonPath("$.instance").value(TOKEN_REQUIRED_ENDPOINT));
@@ -51,32 +54,54 @@ class AuthenticationTest extends IntegrationTestSupport {
 
     @Test
     void guestTokenPassesAuthentication() throws Exception {
-        mockMvc.perform(get(TOKEN_REQUIRED_ENDPOINT).header(HttpHeaders.AUTHORIZATION, "Bearer " + issueGuestToken()))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value("ERR_NOT_FOUND"));
+        // given
+        String guestToken = issueGuestToken();
+
+        // when
+        ResultActions response =
+                mockMvc.perform(get(TOKEN_REQUIRED_ENDPOINT).header(HttpHeaders.AUTHORIZATION, "Bearer " + guestToken));
+
+        // then
+        response.andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("ERR_NOT_FOUND"));
     }
 
     @Test
     void expiredGuestTokenIsUnauthenticated() throws Exception {
+        // given
         String expiredGuestToken = "gst_expired-token";
         accountRepository.save(Account.createGuest(
                 sha256(expiredGuestToken), UUID.randomUUID(), Instant.now().minusSeconds(1)));
 
-        mockMvc.perform(get(TOKEN_REQUIRED_ENDPOINT).header(HttpHeaders.AUTHORIZATION, "Bearer " + expiredGuestToken))
-                .andExpect(status().isUnauthorized())
+        // when
+        ResultActions response = mockMvc.perform(
+                get(TOKEN_REQUIRED_ENDPOINT).header(HttpHeaders.AUTHORIZATION, "Bearer " + expiredGuestToken));
+
+        // then
+        response.andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("ERR_UNAUTHENTICATED"));
     }
 
     @Test
     void unknownTokenIsUnauthenticated() throws Exception {
-        mockMvc.perform(get(TOKEN_REQUIRED_ENDPOINT).header(HttpHeaders.AUTHORIZATION, "Bearer gst_nobody"))
-                .andExpect(status().isUnauthorized());
+        // when
+        ResultActions response =
+                mockMvc.perform(get(TOKEN_REQUIRED_ENDPOINT).header(HttpHeaders.AUTHORIZATION, "Bearer gst_nobody"));
+
+        // then
+        response.andExpect(status().isUnauthorized());
     }
 
     @Test
     void guestCannotCallMemberOnlyApi() throws Exception {
-        mockMvc.perform(get(MEMBER_ONLY_ENDPOINT).header(HttpHeaders.AUTHORIZATION, "Bearer " + issueGuestToken()))
-                .andExpect(status().isForbidden())
+        // given
+        String guestToken = issueGuestToken();
+
+        // when
+        ResultActions response =
+                mockMvc.perform(get(MEMBER_ONLY_ENDPOINT).header(HttpHeaders.AUTHORIZATION, "Bearer " + guestToken));
+
+        // then
+        response.andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.code").value("ERR_FORBIDDEN"));
     }
@@ -84,25 +109,34 @@ class AuthenticationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("회원의 access 토큰으로 회원 전용 경로를 부를 수 있다")
     void memberAccessTokenPassesMemberOnlyPath() throws Exception {
+        // given
         String accessToken = memberTokenService.issueTokens(MEMBER_ID).accessToken();
 
-        mockMvc.perform(get(MEMBER_ONLY_ENDPOINT).header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value("ERR_NOT_FOUND"));
+        // when
+        ResultActions response =
+                mockMvc.perform(get(MEMBER_ONLY_ENDPOINT).header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken));
+
+        // then
+        response.andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("ERR_NOT_FOUND"));
     }
 
     @Test
     @DisplayName("access 토큰은 발급한 지 1시간이 되기 전까지 쓸 수 있고, 지나면 401이다")
     void accessTokenExpiresAfterOneHour() throws Exception {
+        // given
         String tokenIssued59MinutesAgo = createAccessTokenIssuedAgo(Duration.ofMinutes(59), JWT_SECRET);
         String tokenIssuedOverOneHourAgo =
                 createAccessTokenIssuedAgo(Duration.ofMinutes(60).plusSeconds(1), JWT_SECRET);
 
-        mockMvc.perform(get(MEMBER_ONLY_ENDPOINT)
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenIssued59MinutesAgo))
-                .andExpect(status().isNotFound());
-        mockMvc.perform(get(MEMBER_ONLY_ENDPOINT)
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenIssuedOverOneHourAgo))
+        // when
+        ResultActions responseAt59Minutes = mockMvc.perform(
+                get(MEMBER_ONLY_ENDPOINT).header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenIssued59MinutesAgo));
+        ResultActions responseAfterOneHour = mockMvc.perform(
+                get(MEMBER_ONLY_ENDPOINT).header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenIssuedOverOneHourAgo));
+
+        // then
+        responseAt59Minutes.andExpect(status().isNotFound());
+        responseAfterOneHour
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("ERR_UNAUTHENTICATED"));
     }
@@ -110,19 +144,29 @@ class AuthenticationTest extends IntegrationTestSupport {
     @Test
     @DisplayName("다른 키로 서명한 access 토큰은 401이다")
     void accessTokenSignedWithAnotherKeyIsUnauthenticated() throws Exception {
+        // given
         String forgedToken = createAccessTokenIssuedAgo(Duration.ZERO, ATTACKER_JWT_SECRET);
 
-        mockMvc.perform(get(MEMBER_ONLY_ENDPOINT).header(HttpHeaders.AUTHORIZATION, "Bearer " + forgedToken))
-                .andExpect(status().isUnauthorized());
+        // when
+        ResultActions response =
+                mockMvc.perform(get(MEMBER_ONLY_ENDPOINT).header(HttpHeaders.AUTHORIZATION, "Bearer " + forgedToken));
+
+        // then
+        response.andExpect(status().isUnauthorized());
     }
 
     @Test
     @DisplayName("refresh 토큰으로는 API를 부를 수 없다")
     void refreshTokenIsNotAccessToken() throws Exception {
+        // given
         String refreshToken = memberTokenService.issueTokens(MEMBER_ID).refreshToken();
 
-        mockMvc.perform(get(MEMBER_ONLY_ENDPOINT).header(HttpHeaders.AUTHORIZATION, "Bearer " + refreshToken))
-                .andExpect(status().isUnauthorized());
+        // when
+        ResultActions response =
+                mockMvc.perform(get(MEMBER_ONLY_ENDPOINT).header(HttpHeaders.AUTHORIZATION, "Bearer " + refreshToken));
+
+        // then
+        response.andExpect(status().isUnauthorized());
     }
 
     @Test

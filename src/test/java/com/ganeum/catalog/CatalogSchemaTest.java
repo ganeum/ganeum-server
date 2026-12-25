@@ -13,6 +13,7 @@ class CatalogSchemaTest extends IntegrationTestSupport {
 
     @Test
     void catalogProductKeepsItsNumberAndOnlineProductStartsAtOneMillion() {
+        // given: 번호를 직접 정한 카탈로그 상품이 있다
         dslContext
                 .insertInto(PRODUCT)
                 .set(PRODUCT.ID, 1395L)
@@ -24,6 +25,8 @@ class CatalogSchemaTest extends IntegrationTestSupport {
                 .set(PRODUCT.SPEC_LABEL, "380g")
                 .set(PRODUCT.CREATED_AT, CREATED_AT)
                 .execute();
+
+        // when: 번호 없이 온라인 상품을 저장한다
         dslContext
                 .insertInto(PRODUCT)
                 .set(PRODUCT.ITEM_ID, 94L)
@@ -34,6 +37,7 @@ class CatalogSchemaTest extends IntegrationTestSupport {
                 .set(PRODUCT.CREATED_AT, CREATED_AT)
                 .execute();
 
+        // then
         Long onlineId = dslContext
                 .select(PRODUCT.ID)
                 .from(PRODUCT)

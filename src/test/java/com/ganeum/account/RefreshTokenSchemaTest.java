@@ -19,17 +19,21 @@ class RefreshTokenSchemaTest extends IntegrationTestSupport {
     @Test
     @DisplayName("해시가 같은 refresh 토큰은 두 번 저장할 수 없다")
     void sameTokenHashCannotBeSavedTwice() {
+        // given
         insertRefreshToken(tokenHash(1));
 
+        // when, then
         assertThatThrownBy(() -> insertRefreshToken(tokenHash(1))).isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test
     @DisplayName("한 번의 로그인에서 이어진 토큰은 같은 family_id로 여러 개 저장된다")
     void rotatedTokensShareOneFamily() {
+        // when
         insertRefreshToken(tokenHash(1));
         insertRefreshToken(tokenHash(2));
 
+        // then
         assertThat(dslContext.fetchCount(REFRESH_TOKEN, REFRESH_TOKEN.FAMILY_ID.eq(FAMILY_ID)))
                 .isEqualTo(2);
     }

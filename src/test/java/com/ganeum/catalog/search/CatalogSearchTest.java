@@ -23,8 +23,10 @@ class CatalogSearchTest extends IntegrationTestSupport {
 
     @Test
     void itemNameFindsTheItemFirst() {
+        // when
         SearchResult first = search("라면", null).getFirst();
 
+        // then
         assertThat(first.type()).isEqualTo(SearchResultType.ITEM);
         assertThat(first.item().id()).isEqualTo(115);
         assertThat(first.match()).isEqualTo(MatchType.EXACT);
@@ -33,8 +35,10 @@ class CatalogSearchTest extends IntegrationTestSupport {
 
     @Test
     void aliasFindsTheItemItBelongsTo() {
+        // when
         SearchResult first = search("달걀", null).getFirst();
 
+        // then
         assertThat(first.item().id()).isEqualTo(50);
         assertThat(first.match()).isEqualTo(MatchType.ALIAS);
         assertThat(first.matchedAlias()).isEqualTo("달걀");
@@ -42,16 +46,20 @@ class CatalogSearchTest extends IntegrationTestSupport {
 
     @Test
     void retiredItemIsNotFoundButTheItemOwningItsNameAsAliasIs() {
+        // when
         List<SearchResult> results = search("삼겹살", null);
 
+        // then
         assertThat(results).extracting(result -> result.item().id()).doesNotContain(51L);
         assertThat(results.getFirst().item().id()).isEqualTo(235);
     }
 
     @Test
     void productNameFindsTheProductFirst() {
+        // when
         SearchResult first = search("신라면", null).getFirst();
 
+        // then
         assertThat(first.type()).isEqualTo(SearchResultType.PRODUCT);
         assertThat(first.product().id()).isEqualTo(79);
         assertThat(first.product().size()).isEqualTo("5개");
@@ -60,9 +68,12 @@ class CatalogSearchTest extends IntegrationTestSupport {
 
     @Test
     void spacingInTheQueryDoesNotMatter() {
+        // when
         List<SearchResult> spaced = search("서울 우유", null);
+        List<SearchResult> unspaced = search("서울우유", null);
 
-        assertThat(spaced).isEqualTo(search("서울우유", null));
+        // then
+        assertThat(spaced).isEqualTo(unspaced);
         assertThat(spaced)
                 .filteredOn(result -> result.match() == MatchType.EXACT)
                 .extracting(result -> result.product().id())
@@ -71,15 +82,19 @@ class CatalogSearchTest extends IntegrationTestSupport {
 
     @Test
     void categoryFilterKeepsOnlyThatCategory() {
+        // when
         List<SearchResult> results = search("라면", 1L);
 
+        // then
         assertThat(results).extracting(result -> result.item().id()).doesNotContain(115L);
     }
 
     @Test
     void scoresAreRelativeToTheTopResultAndDescending() {
+        // when
         List<SearchResult> results = search("우유", null);
 
+        // then
         assertThat(results.getFirst().score()).isEqualTo(1.0);
         assertThat(results)
                 .extracting(SearchResult::score)
@@ -89,7 +104,11 @@ class CatalogSearchTest extends IntegrationTestSupport {
 
     @Test
     void queryWithoutLettersFindsNothing() {
-        assertThat(search(" (!) ", null)).isEmpty();
+        // when
+        List<SearchResult> results = search(" (!) ", null);
+
+        // then
+        assertThat(results).isEmpty();
     }
 
     private List<SearchResult> search(String query, Long categoryId) {

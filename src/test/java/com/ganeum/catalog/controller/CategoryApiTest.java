@@ -13,12 +13,13 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
+import org.springframework.test.web.servlet.ResultActions;
 
 class CategoryApiTest extends IntegrationTestSupport {
 
     @Test
     void returnsActiveCategoriesInChipOrderWithActiveItemCount() throws Exception {
-        // 칩 순서를 id와 다르게 두고, 사용 중지한 카테고리와 품목을 하나씩 섞는다.
+        // given: 칩 순서를 id와 다르게 두고, 사용 중지한 카테고리와 품목을 하나씩 섞는다
         dslContext
                 .insertInto(
                         CATEGORY,
@@ -57,8 +58,14 @@ class CategoryApiTest extends IntegrationTestSupport {
                 .values("8e47df3", 2, 0, LocalDateTime.of(2026, 12, 1, 0, 0))
                 .execute();
 
-        mockMvc.perform(get("/api/v1/categories").header(HttpHeaders.AUTHORIZATION, "Bearer " + issueGuestToken()))
-                .andExpect(status().isOk())
+        String guestToken = issueGuestToken();
+
+        // when
+        ResultActions response =
+                mockMvc.perform(get("/api/v1/categories").header(HttpHeaders.AUTHORIZATION, "Bearer " + guestToken));
+
+        // then
+        response.andExpect(status().isOk())
                 .andExpect(header().string("X-Catalog-Version", "8e47df3"))
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.items.length()").value(2))
@@ -71,15 +78,25 @@ class CategoryApiTest extends IntegrationTestSupport {
 
     @Test
     void requestWithoutTokenIsUnauthenticated() throws Exception {
-        mockMvc.perform(get("/api/v1/categories"))
-                .andExpect(status().isUnauthorized())
+        // when
+        ResultActions response = mockMvc.perform(get("/api/v1/categories"));
+
+        // then
+        response.andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("ERR_UNAUTHENTICATED"));
     }
 
     @Test
     void catalogNotLoadedIsServiceUnavailable() throws Exception {
-        mockMvc.perform(get("/api/v1/categories").header(HttpHeaders.AUTHORIZATION, "Bearer " + issueGuestToken()))
-                .andExpect(status().isServiceUnavailable())
+        // given
+        String guestToken = issueGuestToken();
+
+        // when
+        ResultActions response =
+                mockMvc.perform(get("/api/v1/categories").header(HttpHeaders.AUTHORIZATION, "Bearer " + guestToken));
+
+        // then
+        response.andExpect(status().isServiceUnavailable())
                 .andExpect(header().doesNotExist("X-Catalog-Version"))
                 .andExpect(jsonPath("$.code").value("ERR_DATA_UNAVAILABLE"));
     }

@@ -13,22 +13,40 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 // 통합 테스트가 이 클래스를 상속하면 스프링과 MySQL 컨테이너를 한 번만 띄워 함께 쓴다.
 // 하위 클래스에서 @MockitoBean 등으로 스프링 설정을 바꾸면 컨테이너가 하나 더 떠서 테스트가 느려진다.
-@SpringBootTest(properties = "ganeum.jwt-secret=" + IntegrationTestSupport.JWT_SECRET)
+@SpringBootTest(
+        properties = {
+            "ganeum.jwt-secret=" + IntegrationTestSupport.JWT_SECRET,
+            "ganeum.kakao.app-id=" + IntegrationTestSupport.KAKAO_APP_ID
+        })
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 public abstract class IntegrationTestSupport {
 
     protected static final String JWT_SECRET = "ganeum-test-jwt-secret-at-least-32-bytes";
+    protected static final long KAKAO_APP_ID = 1234L;
+    protected static final KakaoApiStub KAKAO_API = new KakaoApiStub();
 
     @Autowired
     protected MockMvc mockMvc;
 
     @Autowired
     protected DSLContext dslContext;
+
+    @DynamicPropertySource
+    static void useKakaoApiStub(DynamicPropertyRegistry registry) {
+        registry.add("ganeum.kakao.base-url", KAKAO_API::baseUrl);
+    }
+
+    @BeforeEach
+    void resetKakaoApi() {
+        KAKAO_API.reset();
+    }
 
     @BeforeEach
     void cleanDatabase() {

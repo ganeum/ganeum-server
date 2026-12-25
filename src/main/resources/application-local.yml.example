@@ -1,2 +1,4 @@
 ganeum:
   jwt-secret: ganeum-local-jwt-secret-not-for-production
+  kakao:
+    app-id: 1711141

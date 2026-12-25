@@ -12,3 +12,7 @@ spring:
     properties:
       # 시각은 UTC로 저장한다.
       hibernate.jdbc.time_zone: UTC
+ganeum:
+  kakao:
+    base-url: https://kapi.kakao.com
+    timeout: 3s

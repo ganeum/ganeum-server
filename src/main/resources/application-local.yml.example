@@ -1,5 +1,4 @@
 ganeum:
   jwt-secret: ganeum-local-jwt-secret-not-for-production
   kakao:
-    # 카카오디벨로퍼스의 앱 ID로 바꾼다. 0이면 서버는 뜨지만 카카오 로그인이 모두 401이다.
-    app-id: 0
+    app-id: 1711141

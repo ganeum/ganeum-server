@@ -21,7 +21,8 @@ public class SocialLoginService {
     private final MemberTokenService memberTokenService;
     private final SignupTokenService signupTokenService;
 
-    // @Transactional을 붙이면 카카오의 응답을 기다리는 동안 DB 커넥션을 놓지 않는다.
+    // @Transactional을 붙이지 않는다. 붙이면 소셜 로그인 제공자의 응답을 기다리는 동안 DB 커넥션을 놓지 않아서,
+    // 제공자가 느려질 때 로그인과 상관없는 API까지 커넥션을 기다리게 된다.
     public SocialLoginResponse login(SocialLoginRequest request) {
         if (request.provider() != SocialProvider.KAKAO) {
             throw new ApiException(ErrorCode.VALIDATION, "아직 지원하지 않는 로그인 방법이에요.");

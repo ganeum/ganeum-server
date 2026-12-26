@@ -6,3 +6,5 @@ ganeum:
     app-id: ${KAKAO_APP_ID}
   google:
     client-ids: ${GOOGLE_CLIENT_IDS:}
+  admin:
+    account-ids: ${ADMIN_ACCOUNT_IDS:}

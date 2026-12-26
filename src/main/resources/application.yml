@@ -26,3 +26,7 @@ ganeum:
     # iOS 앱의 번들 ID. 앱의 app.json에 있는 bundleIdentifier와 같아야 한다.
     client-ids: com.ganeum.ios
     timeout: 3s
+  admin:
+    # 관리자의 회원 번호. 비어 있으면 아무도 관리자 API를 부를 수 없다. 여러 명이면 쉼표로 나눈다.
+    # 이미 가입한 회원의 번호만 적는다. 아직 없는 번호를 적으면 나중에 그 번호로 가입한 사람이 관리자가 된다.
+    account-ids: ""

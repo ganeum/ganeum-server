@@ -102,8 +102,10 @@ class SocialLoginApiTest extends IntegrationTestSupport {
         ResultActions memberOnlyResponse =
                 mockMvc.perform(get(MEMBER_ONLY_ENDPOINT).header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken));
 
-        // then: 아직 컨트롤러가 없는 경로라서 인증을 통과하면 404가 온다
-        memberOnlyResponse.andExpect(status().isNotFound());
+        // then
+        memberOnlyResponse
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(memberId));
     }
 
     @Test

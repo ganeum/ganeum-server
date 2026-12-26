@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.ganeum.IntegrationTestSupport;
+import com.ganeum.account.MemberFixture;
 import com.ganeum.account.entity.Account;
 import com.ganeum.account.repository.command.AccountRepository;
 import com.ganeum.account.service.AccessTokenService;
@@ -18,15 +19,15 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Base64;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.web.servlet.ResultActions;
 
-// Spring Security는 컨트롤러를 찾기 전에 인증부터 확인한다. 그래서 아직 컨트롤러가 없는 경로로 요청하면
-// 인증에서 막혔을 때는 401이나 403이, 통과했을 때는 404가 온다. 여기서 404는 인증을 통과했다는 뜻이다.
-// 두 경로에 컨트롤러가 생기면 404가 오지 않으므로 기대하는 응답을 고쳐야 한다.
+// TOKEN_REQUIRED_ENDPOINT에는 아직 컨트롤러가 없다. Spring Security는 컨트롤러를 찾기 전에 인증부터 확인하므로
+// 인증에서 막히면 401이, 통과하면 404가 온다. 컨트롤러가 생기면 기대하는 응답을 고쳐야 한다.
 class AuthenticationTest extends IntegrationTestSupport {
 
     static final String TOKEN_REQUIRED_ENDPOINT = "/api/v1/price-checks";
@@ -39,6 +40,11 @@ class AuthenticationTest extends IntegrationTestSupport {
 
     @Autowired
     MemberTokenService memberTokenService;
+
+    @BeforeEach
+    void saveMember() {
+        MemberFixture.save(dslContext, MEMBER_ID);
+    }
 
     @Test
     void requestWithoutTokenIsUnauthenticated() throws Exception {
@@ -117,7 +123,7 @@ class AuthenticationTest extends IntegrationTestSupport {
                 mockMvc.perform(get(MEMBER_ONLY_ENDPOINT).header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken));
 
         // then
-        response.andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("ERR_NOT_FOUND"));
+        response.andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(MEMBER_ID));
     }
 
     @Test
@@ -135,7 +141,7 @@ class AuthenticationTest extends IntegrationTestSupport {
                 get(MEMBER_ONLY_ENDPOINT).header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenIssuedOverOneHourAgo));
 
         // then
-        responseAt59Minutes.andExpect(status().isNotFound());
+        responseAt59Minutes.andExpect(status().isOk());
         responseAfterOneHour
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("ERR_UNAUTHENTICATED"));

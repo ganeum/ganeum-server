@@ -14,17 +14,18 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
 
-/** 카카오 API 대신 응답하는 HTTP 서버. 정하지 않은 경로는 404로 답한다. */
-public final class KakaoApiStub {
+/** 소셜 로그인 제공자 대신 응답하는 HTTP 서버. 정하지 않은 경로는 404로 답한다. */
+public final class SocialApiStub {
 
-    public static final String TOKEN_INFO = "/v1/user/access_token_info";
-    public static final String USER_INFO = "/v2/user/me";
+    public static final String KAKAO_TOKEN_INFO = "/v1/user/access_token_info";
+    public static final String KAKAO_USER_INFO = "/v2/user/me";
+    public static final String GOOGLE_JWK_SET = "/google/certs";
 
     private final Map<String, StubbedResponse> responses = new ConcurrentHashMap<>();
     private final List<ReceivedRequest> receivedRequests = new CopyOnWriteArrayList<>();
     private final HttpServer server;
 
-    public KakaoApiStub() {
+    public SocialApiStub() {
         try {
             server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         } catch (IOException exception) {

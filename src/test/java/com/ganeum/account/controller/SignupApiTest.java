@@ -8,7 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.ganeum.IntegrationTestSupport;
-import com.ganeum.KakaoApiStub;
+import com.ganeum.SocialApiStub;
 import com.ganeum.account.entity.Account;
 import com.ganeum.account.entity.AccountKind;
 import com.ganeum.account.entity.SocialProvider;
@@ -172,7 +172,7 @@ class SignupApiTest extends IntegrationTestSupport {
     void joinedMemberCanSignIn() throws Exception {
         // given
         signUp(signupRequest(issueSignupToken(MEMBER_NUMBER))).andExpect(status().isCreated());
-        KAKAO_API.respond(KakaoApiStub.TOKEN_INFO, 200, """
+        SOCIAL_API.respond(SocialApiStub.KAKAO_TOKEN_INFO, 200, """
                 {"id": %s, "expires_in": 7199, "app_id": %d}
                 """.formatted(MEMBER_NUMBER, KAKAO_APP_ID));
 

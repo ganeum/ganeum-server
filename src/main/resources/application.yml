@@ -16,3 +16,8 @@ ganeum:
   kakao:
     base-url: https://kapi.kakao.com
     timeout: 3s
+  google:
+    jwk-set-uri: https://www.googleapis.com/oauth2/v3/certs
+    # 비어 있으면 Google 로그인을 받지 않는다. 여러 개면 쉼표로 나눈다.
+    client-ids: ""
+    timeout: 3s

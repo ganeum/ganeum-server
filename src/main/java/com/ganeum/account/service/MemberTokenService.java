@@ -51,6 +51,18 @@ public class MemberTokenService {
         return issueTokens(savedToken.getAccountId(), savedToken.getFamilyId());
     }
 
+    // 받은 토큰만 폐기하지 않고 묶음을 폐기한다. 앱이 로그아웃하는 도중에 토큰을 갱신하면
+    // 이미 바뀐 옛 토큰이 오는데, 그 토큰만 폐기하면 새 토큰으로 계속 로그인할 수 있다.
+    // 토큰을 찾을 때는 잠그지 않는다. 잠그면 같은 묶음을 폐기하는 다른 요청과 서로를 기다리다 교착이 날 수 있다.
+    @Transactional
+    public void revokeTokens(Long accountId, String refreshToken) {
+        refreshTokenRepository
+                .findByTokenHash(OpaqueToken.hash(refreshToken))
+                .filter(savedToken -> savedToken.getAccountId().equals(accountId))
+                .ifPresent(
+                        savedToken -> refreshTokenRepository.revokeFamily(savedToken.getFamilyId(), clock.instant()));
+    }
+
     private MemberTokens issueTokens(Long accountId, UUID familyId) {
         String refreshToken = OpaqueToken.generate(REFRESH_TOKEN_PREFIX);
         refreshTokenRepository.save(RefreshToken.create(

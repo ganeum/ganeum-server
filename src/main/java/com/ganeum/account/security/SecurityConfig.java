@@ -30,7 +30,11 @@ public class SecurityConfig {
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(auth -> auth.requestMatchers("/api/v1/auth/**", "/actuator/health")
+                .authorizeHttpRequests(auth -> auth
+                        // 먼저 맞는 규칙이 적용되므로, 아래의 /api/v1/auth/**보다 앞에 두어야 한다.
+                        .requestMatchers("/api/v1/auth/logout")
+                        .hasRole("MEMBER")
+                        .requestMatchers("/api/v1/auth/**", "/actuator/health")
                         .permitAll()
                         // 여기에 없는 경로는 아래 authenticated()만 적용되어 비회원도 부를 수 있다.
                         // 회원 전용 API를 만들면 반드시 여기에 더한다.

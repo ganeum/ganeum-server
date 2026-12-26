@@ -82,6 +82,39 @@ public class Account {
         return account;
     }
 
+    /** 비회원으로 쓰지 않고 바로 가입하는 사람의 계정. 저장하기 전에 {@link #joinAsMember}를 불러야 한다. */
+    public static Account createEmpty() {
+        return new Account();
+    }
+
+    public void joinAsMember(
+            SocialProvider provider, String providerSubject, String email, String nickname, Instant joinedAt) {
+        this.kind = AccountKind.MEMBER;
+        this.provider = provider;
+        this.providerSubject = providerSubject;
+        this.email = email;
+        this.nickname = nickname;
+        this.termsAgreedAt = joinedAt;
+        this.privacyAgreedAt = joinedAt;
+        this.joinedAt = joinedAt;
+        // 비회원 토큰을 남겨 두면 가입한 뒤에도 그 토큰으로 회원의 기록을 읽고 고칠 수 있다.
+        this.guestTokenHash = null;
+        this.guestExpiresAt = null;
+        this.deviceUuid = null;
+    }
+
+    public void changeDefaults(String region, String channel, String period) {
+        if (region != null) {
+            defaultRegion = region;
+        }
+        if (channel != null) {
+            defaultChannel = channel;
+        }
+        if (period != null) {
+            defaultPeriod = period;
+        }
+    }
+
     @PrePersist
     void onCreate() {
         Instant now = Instant.now();

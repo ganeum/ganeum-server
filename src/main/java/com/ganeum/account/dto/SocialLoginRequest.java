@@ -12,4 +12,6 @@ public record SocialLoginRequest(
         @NotNull(message = "token을 보내 주세요.")
         @Size(max = 4096, message = "token이 너무 길어요.")
         @Pattern(regexp = "[A-Za-z0-9\\-._~+/]+=*", message = "token 형식을 확인해 주세요.")
-        String token) {}
+        String token,
+
+        String guestToken) {}

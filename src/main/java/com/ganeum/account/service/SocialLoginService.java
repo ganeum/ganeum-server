@@ -20,6 +20,7 @@ public class SocialLoginService {
     private final AccountRepository accountRepository;
     private final MemberTokenService memberTokenService;
     private final SignupTokenService signupTokenService;
+    private final GuestMergeService guestMergeService;
 
     // @Transactional을 붙이지 않는다. 붙이면 소셜 로그인 제공자의 응답을 기다리는 동안 DB 커넥션을 놓지 않아서,
     // 제공자가 느려질 때 로그인과 상관없는 API까지 커넥션을 기다리게 된다.
@@ -30,13 +31,13 @@ public class SocialLoginService {
         String memberNumber = kakaoClient.getMemberNumber(request.token());
         return accountRepository
                 .findByProviderAndProviderSubject(SocialProvider.KAKAO, memberNumber)
-                .map(this::signIn)
+                .map(member -> signIn(member, request.guestToken()))
                 .orElseGet(() -> requireSignup(memberNumber, request.token()));
     }
 
-    private SocialLoginResponse signIn(Account account) {
-        return SocialLoginResponse.signedIn(
-                memberTokenService.issueTokens(account.getId()), UserResponse.from(account));
+    private SocialLoginResponse signIn(Account member, String guestToken) {
+        guestMergeService.mergeIntoMember(guestToken, member.getId());
+        return SocialLoginResponse.signedIn(memberTokenService.issueTokens(member.getId()), UserResponse.from(member));
     }
 
     private SocialLoginResponse requireSignup(String memberNumber, String kakaoToken) {

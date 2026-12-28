@@ -15,10 +15,13 @@ import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 /** 회원과 비회원을 한 테이블에 둔다. 가입하면 같은 행이 GUEST에서 MEMBER로 바뀐다. */
+// 바뀐 칼럼만 UPDATE한다. 없애면 모든 칼럼을 다시 써서, 닉네임과 비교 기본값을 동시에 바꿀 때 하나가 되돌아간다.
+@DynamicUpdate
 @Entity
 @Table(name = "account")
 @Getter
@@ -101,6 +104,10 @@ public class Account {
         this.guestTokenHash = null;
         this.guestExpiresAt = null;
         this.deviceUuid = null;
+    }
+
+    public void changeNickname(String nickname) {
+        this.nickname = nickname;
     }
 
     public void changeDefaults(String region, String channel, String period) {

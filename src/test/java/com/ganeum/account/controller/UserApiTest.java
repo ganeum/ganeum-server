@@ -2,17 +2,23 @@ package com.ganeum.account.controller;
 
 import static com.ganeum.global.jooq.Tables.ACCOUNT;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.ganeum.IntegrationTestSupport;
 import com.ganeum.account.MemberFixture;
 import com.ganeum.account.service.AccessTokenService;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 
 class UserApiTest extends IntegrationTestSupport {
@@ -77,6 +83,102 @@ class UserApiTest extends IntegrationTestSupport {
         // then
         response.andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("ERR_UNAUTHENTICATED"));
+    }
+
+    @Test
+    @DisplayName("닉네임만 보내면 닉네임만 바뀌고, 다른 회원은 그대로다")
+    void updatesOnlyNickname() throws Exception {
+        // given
+        updateMe(accessToken, """
+                {"defaults": {"region": "11", "channel": "ALL", "period": "1Y"}}
+                """).andExpect(status().isOk());
+
+        // when
+        ResultActions response = updateMe(accessToken, """
+                {"nickname": " 알뜰한곰 "}
+                """);
+
+        // then
+        response.andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.nickname").value("알뜰한곰"));
+        getMe(accessToken)
+                .andExpect(jsonPath("$.data.nickname").value("알뜰한곰"))
+                .andExpect(jsonPath("$.data.defaults.region").value("11"))
+                .andExpect(jsonPath("$.data.defaults.channel").value("ALL"))
+                .andExpect(jsonPath("$.data.defaults.period").value("1Y"));
+        getMe(accessTokenService.issueAccessToken(OTHER_MEMBER_ID))
+                .andExpect(jsonPath("$.data.nickname").value("장보는곰"));
+    }
+
+    @Test
+    @DisplayName("비교 기간만 보내면 지역과 판매 채널, 닉네임은 그대로다")
+    void updatesOnlySentDefault() throws Exception {
+        // when
+        ResultActions response = updateMe(accessToken, """
+                {"nickname": null, "defaults": {"period": "6M"}}
+                """);
+
+        // then
+        response.andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.nickname").value("장보는곰"))
+                .andExpect(jsonPath("$.data.defaults.region").value("NATIONAL"))
+                .andExpect(jsonPath("$.data.defaults.channel").value("OFFLINE"))
+                .andExpect(jsonPath("$.data.defaults.period").value("6M"));
+    }
+
+    @RepeatedTest(5)
+    @DisplayName("닉네임과 비교 기간을 동시에 따로 바꿔도 둘 다 반영된다")
+    void simultaneousUpdatesDoNotOverwriteEachOther() throws Exception {
+        // when
+        sendAtTheSameTime(List.of(
+                () -> updateMe(accessToken, "{\"nickname\": \"알뜰한곰\"}"),
+                () -> updateMe(accessToken, "{\"defaults\": {\"period\": \"6M\"}}"),
+                () -> updateMe(accessToken, "{\"defaults\": {\"region\": \"11\"}}")));
+
+        // then
+        getMe(accessToken)
+                .andExpect(jsonPath("$.data.nickname").value("알뜰한곰"))
+                .andExpect(jsonPath("$.data.defaults.period").value("6M"))
+                .andExpect(jsonPath("$.data.defaults.region").value("11"));
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            {"nickname": "곰"}                    | nickname
+            {"nickname": "   "}                   | nickname
+            {"defaults": {"region": "SEOUL"}}     | defaults.region
+            {"defaults": {"channel": ""}}         | defaults.channel
+            {"defaults": {"period": "30D"}}       | defaults.period
+            """)
+    @DisplayName("닉네임 길이나 비교 기본값이 맞지 않으면 400이다")
+    void invalidInputIsValidationError(String requestBody, String invalidField) throws Exception {
+        // when
+        ResultActions response = updateMe(accessToken, requestBody);
+
+        // then
+        response.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("ERR_VALIDATION"))
+                .andExpect(jsonPath("$.errors[0].field").value(invalidField));
+    }
+
+    @Test
+    @DisplayName("비회원은 내 정보를 수정할 수 없다")
+    void guestCannotUpdate() throws Exception {
+        // given
+        String guestToken = issueGuestToken();
+
+        // when
+        ResultActions response = updateMe(guestToken, "{\"nickname\": \"비회원곰\"}");
+
+        // then
+        response.andExpect(status().isForbidden());
+    }
+
+    private ResultActions updateMe(String token, String requestBody) throws Exception {
+        return mockMvc.perform(patch(ME)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(requestBody));
     }
 
     private ResultActions getMe(String token) throws Exception {

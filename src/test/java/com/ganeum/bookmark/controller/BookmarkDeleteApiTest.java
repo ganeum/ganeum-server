@@ -47,7 +47,7 @@ class BookmarkDeleteApiTest extends BookmarkApiTestSupport {
     @DisplayName("다른 계정이 내 북마크를 지우려 하면 403이고, 북마크는 그대로 남는다")
     void otherAccountCannotDeleteMyBookmarks() throws Exception {
         // given
-        String otherToken = issueGuestToken();
+        String otherToken = accessTokenService.issueAccessToken(OTHER_MEMBER_ID);
         String myEgg = ITEMS + "/" + addItemAndGetId(EGG_30);
         String myShinRamen = PRODUCTS + "/" + addProductAndGetId(SHIN_RAMEN);
 

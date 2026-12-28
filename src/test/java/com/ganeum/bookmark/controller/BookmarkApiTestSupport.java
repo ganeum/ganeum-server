@@ -9,11 +9,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.ganeum.IntegrationTestSupport;
+import com.ganeum.account.service.AccessTokenService;
 import com.jayway.jsonpath.JsonPath;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
@@ -37,6 +39,9 @@ abstract class BookmarkApiTestSupport extends IntegrationTestSupport {
 
     static final long MISSING_ID = 999L;
 
+    static final long MEMBER_ID = 1L;
+    static final long OTHER_MEMBER_ID = 2L;
+
     static final String EGG_30 = itemBookmark(EGG_ID, 30, "EA");
     static final String EGG_10 = itemBookmark(EGG_ID, 10, "EA");
     static final String RAMEN_5 = itemBookmark(RAMEN_ID, 5, "EA");
@@ -46,10 +51,13 @@ abstract class BookmarkApiTestSupport extends IntegrationTestSupport {
 
     private static final LocalDateTime CREATED_AT = LocalDateTime.of(2026, 12, 1, 0, 0);
 
+    @Autowired
+    AccessTokenService accessTokenService;
+
     String token;
 
     @BeforeEach
-    void setUpCatalogAndToken() throws Exception {
+    void setUpCatalogAndToken() {
         dslContext
                 .insertInto(CATEGORY, CATEGORY.ID, CATEGORY.NAME, CATEGORY.CHIP_ORDER, CATEGORY.JUDGE_SOURCE)
                 .values(LIVESTOCK_ID, "축산물", 5, "KAMIS")
@@ -129,7 +137,7 @@ abstract class BookmarkApiTestSupport extends IntegrationTestSupport {
                         true,
                         CREATED_AT)
                 .execute();
-        token = issueGuestToken();
+        token = accessTokenService.issueAccessToken(MEMBER_ID);
     }
 
     // 요청 DTO로 만들지 않는다. DTO 필드 이름이 바뀌면 테스트가 실패해야 한다.

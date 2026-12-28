@@ -167,12 +167,11 @@ class SocialLoginApiTest extends IntegrationTestSupport {
         assertThat(SOCIAL_API.receivedRequests()).isEmpty();
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"APPLE", "NAVER"})
-    @DisplayName("아직 지원하지 않는 소셜 서비스는 400이다")
-    void unsupportedProviderIsValidationError(String provider) throws Exception {
+    @Test
+    @DisplayName("지원하지 않는 소셜 서비스는 400이다")
+    void unsupportedProviderIsValidationError() throws Exception {
         // when
-        ResultActions response = login(provider, "token");
+        ResultActions response = login("NAVER", "token");
 
         // then
         response.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("ERR_VALIDATION"));
@@ -207,6 +206,36 @@ class SocialLoginApiTest extends IntegrationTestSupport {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("SIGNED_IN"))
                 .andExpect(jsonPath("$.data.user.provider").value("GOOGLE"));
+    }
+
+    @Test
+    @DisplayName("Apple이 이메일을 주지 않아도 가입하고 로그인할 수 있다")
+    void appleAccountWithoutEmailSignsUpAndSignsIn() throws Exception {
+        // given
+        SOCIAL_API.respond(SocialApiStub.APPLE_JWK_SET, 200, ID_TOKENS.jwkSetJson());
+        String idToken = ID_TOKENS.issue(claims -> claims.issuer("https://appleid.apple.com")
+                .audience("com.ganeum.ios")
+                .subject("apple-subject"));
+
+        // when: 처음 로그인한다
+        ResultActions firstResponse = login("APPLE", idToken);
+
+        // then
+        firstResponse
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("SIGNUP_REQUIRED"))
+                .andExpect(jsonPath("$.data.email").doesNotExist());
+
+        // when: 가입한 뒤 다시 로그인한다
+        signUp(firstResponse).andExpect(status().isCreated());
+        ResultActions secondResponse = login("APPLE", idToken);
+
+        // then
+        secondResponse
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("SIGNED_IN"))
+                .andExpect(jsonPath("$.data.user.provider").value("APPLE"))
+                .andExpect(jsonPath("$.data.user.email").isEmpty());
     }
 
     private ResultActions signUp(ResultActions loginResponse) throws Exception {

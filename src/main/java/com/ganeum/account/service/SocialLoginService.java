@@ -6,8 +6,6 @@ import com.ganeum.account.dto.UserResponse;
 import com.ganeum.account.entity.Account;
 import com.ganeum.account.entity.SocialProvider;
 import com.ganeum.account.repository.command.AccountRepository;
-import com.ganeum.global.error.ApiException;
-import com.ganeum.global.error.ErrorCode;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -39,9 +37,6 @@ public class SocialLoginService {
     // 제공자가 느려질 때 로그인과 상관없는 API까지 커넥션을 기다리게 된다.
     public SocialLoginResponse login(SocialLoginRequest request) {
         SocialClient socialClient = socialClients.get(request.provider());
-        if (socialClient == null) {
-            throw new ApiException(ErrorCode.VALIDATION, "아직 지원하지 않는 로그인 방법이에요.");
-        }
         String providerSubject = socialClient.getProviderSubject(request.token());
         return accountRepository
                 .findByProviderAndProviderSubject(request.provider(), providerSubject)

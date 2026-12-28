@@ -21,3 +21,8 @@ ganeum:
     # 비어 있으면 Google 로그인을 받지 않는다. 여러 개면 쉼표로 나눈다.
     client-ids: ""
     timeout: 3s
+  apple:
+    jwk-set-uri: https://appleid.apple.com/auth/keys
+    # iOS 앱의 번들 ID. 앱의 app.json에 있는 bundleIdentifier와 같아야 한다.
+    client-ids: com.ganeum.ios
+    timeout: 3s

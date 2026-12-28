@@ -56,6 +56,7 @@ public abstract class IntegrationTestSupport {
     static void useSocialApiStub(DynamicPropertyRegistry registry) {
         registry.add("ganeum.kakao.base-url", SOCIAL_API::baseUrl);
         registry.add("ganeum.google.jwk-set-uri", () -> SOCIAL_API.baseUrl() + SocialApiStub.GOOGLE_JWK_SET);
+        registry.add("ganeum.apple.jwk-set-uri", () -> SOCIAL_API.baseUrl() + SocialApiStub.APPLE_JWK_SET);
     }
 
     @BeforeEach

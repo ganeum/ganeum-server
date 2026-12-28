@@ -20,6 +20,7 @@ public final class SocialApiStub {
     public static final String KAKAO_TOKEN_INFO = "/v1/user/access_token_info";
     public static final String KAKAO_USER_INFO = "/v2/user/me";
     public static final String GOOGLE_JWK_SET = "/google/certs";
+    public static final String APPLE_JWK_SET = "/apple/keys";
 
     private final Map<String, StubbedResponse> responses = new ConcurrentHashMap<>();
     private final List<ReceivedRequest> receivedRequests = new CopyOnWriteArrayList<>();

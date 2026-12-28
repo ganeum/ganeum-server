@@ -12,17 +12,10 @@ import com.ganeum.IntegrationTestSupport;
 import com.jayway.jsonpath.JsonPath;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.Callable;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
@@ -191,26 +184,6 @@ abstract class BookmarkApiTestSupport extends IntegrationTestSupport {
 
     ResultActions send(String accessToken, MockHttpServletRequestBuilder request) throws Exception {
         return mockMvc.perform(request.header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken));
-    }
-
-    List<MockHttpServletResponse> sendAtTheSameTime(int requestCount, Callable<ResultActions> request)
-            throws Exception {
-        CountDownLatch start = new CountDownLatch(1);
-        List<Future<MockHttpServletResponse>> pendingResponses = new ArrayList<>();
-        try (ExecutorService executor = Executors.newFixedThreadPool(requestCount)) {
-            for (int i = 0; i < requestCount; i++) {
-                pendingResponses.add(executor.submit(() -> {
-                    start.await();
-                    return request.call().andReturn().getResponse();
-                }));
-            }
-            start.countDown();
-        }
-        List<MockHttpServletResponse> responses = new ArrayList<>();
-        for (Future<MockHttpServletResponse> pendingResponse : pendingResponses) {
-            responses.add(pendingResponse.get());
-        }
-        return responses;
     }
 
     static <T> T read(ResultActions response, String jsonPath) throws Exception {

@@ -5,7 +5,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.ganeum.global.jooq.DefaultSchema;
 import com.jayway.jsonpath.JsonPath;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.jooq.DSLContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,9 +21,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
 // 통합 테스트가 이 클래스를 상속하면 스프링과 MySQL 컨테이너를 한 번만 띄워 함께 쓴다.
 // 하위 클래스에서 @MockitoBean 등으로 스프링 설정을 바꾸면 컨테이너가 하나 더 떠서 테스트가 느려진다.
@@ -64,5 +74,30 @@ public abstract class IntegrationTestSupport {
                 .getResponse()
                 .getContentAsString();
         return JsonPath.read(responseBody, "$.data.guestToken");
+    }
+
+    protected static List<MockHttpServletResponse> sendAtTheSameTime(int requestCount, Callable<ResultActions> request)
+            throws Exception {
+        return sendAtTheSameTime(Collections.nCopies(requestCount, request));
+    }
+
+    protected static List<MockHttpServletResponse> sendAtTheSameTime(List<Callable<ResultActions>> requests)
+            throws Exception {
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<MockHttpServletResponse>> pendingResponses = new ArrayList<>();
+        try (ExecutorService executor = Executors.newFixedThreadPool(requests.size())) {
+            for (Callable<ResultActions> request : requests) {
+                pendingResponses.add(executor.submit(() -> {
+                    start.await();
+                    return request.call().andReturn().getResponse();
+                }));
+            }
+            start.countDown();
+        }
+        List<MockHttpServletResponse> responses = new ArrayList<>();
+        for (Future<MockHttpServletResponse> pendingResponse : pendingResponses) {
+            responses.add(pendingResponse.get());
+        }
+        return responses;
     }
 }

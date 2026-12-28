@@ -1,6 +1,7 @@
 package com.ganeum.account.service;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.ganeum.account.entity.SocialProvider;
 import com.ganeum.global.error.ApiException;
 import com.ganeum.global.error.ErrorCode;
 import java.net.URI;
@@ -20,7 +21,7 @@ import org.springframework.web.util.UriBuilder;
 /** 앱이 카카오 SDK에서 받은 access 토큰으로 카카오에 회원번호와 이메일을 물어본다. */
 @Slf4j
 @Component
-public class KakaoClient {
+public class KakaoClient implements SocialClient {
 
     private final RestClient restClient;
     private final long appId;
@@ -39,7 +40,13 @@ public class KakaoClient {
         this.appId = appId;
     }
 
-    public String getMemberNumber(String accessToken) {
+    @Override
+    public SocialProvider provider() {
+        return SocialProvider.KAKAO;
+    }
+
+    @Override
+    public String getProviderSubject(String accessToken) {
         TokenInfo tokenInfo =
                 get(uriBuilder -> uriBuilder.path("/v1/user/access_token_info").build(), accessToken, TokenInfo.class);
         // 카카오는 다른 앱에서 발급한 토큰도 유효하다고 답한다.
@@ -50,6 +57,7 @@ public class KakaoClient {
         return Long.toString(tokenInfo.memberNumber());
     }
 
+    @Override
     public Optional<String> findVerifiedEmail(String accessToken) {
         UserInfo userInfo = get(
                 uriBuilder -> uriBuilder

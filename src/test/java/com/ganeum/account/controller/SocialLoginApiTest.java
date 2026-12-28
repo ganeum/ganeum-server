@@ -8,8 +8,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.ganeum.IntegrationTestSupport;
-import com.ganeum.KakaoApiStub;
-import com.ganeum.KakaoApiStub.ReceivedRequest;
+import com.ganeum.SocialApiStub;
+import com.ganeum.SocialApiStub.ReceivedRequest;
 import com.ganeum.account.entity.RefreshToken;
 import com.ganeum.account.repository.command.AccountRepository;
 import com.ganeum.account.repository.command.RefreshTokenRepository;
@@ -40,7 +40,7 @@ class SocialLoginApiTest extends IntegrationTestSupport {
     void firstLoginRequiresSignup() throws Exception {
         // given
         kakaoAcceptsToken();
-        KAKAO_API.respond(KakaoApiStub.USER_INFO, 200, """
+        SOCIAL_API.respond(SocialApiStub.KAKAO_USER_INFO, 200, """
                 {"id": 4123456789, "kakao_account": {
                   "email": "bear@kakao.com", "is_email_valid": true, "is_email_verified": true}}
                 """);
@@ -89,9 +89,9 @@ class SocialLoginApiTest extends IntegrationTestSupport {
                 .getResponse()
                 .getContentAsString();
 
-        assertThat(KAKAO_API.receivedRequests())
+        assertThat(SOCIAL_API.receivedRequests())
                 .extracting(ReceivedRequest::path)
-                .containsExactly(KakaoApiStub.TOKEN_INFO);
+                .containsExactly(SocialApiStub.KAKAO_TOKEN_INFO);
         assertThat(refreshTokenRepository.findAll())
                 .singleElement()
                 .extracting(RefreshToken::getAccountId)
@@ -112,7 +112,7 @@ class SocialLoginApiTest extends IntegrationTestSupport {
     @DisplayName("카카오가 토큰을 거절하면 401이다")
     void rejectedTokenIsUnauthorized() throws Exception {
         // given
-        KAKAO_API.respond(KakaoApiStub.TOKEN_INFO, 401, """
+        SOCIAL_API.respond(SocialApiStub.KAKAO_TOKEN_INFO, 401, """
                 {"msg": "this access token does not exist", "code": -401}
                 """);
 
@@ -129,7 +129,7 @@ class SocialLoginApiTest extends IntegrationTestSupport {
     @DisplayName("카카오에 장애가 나면 503이다")
     void kakaoFailureIsServiceUnavailable() throws Exception {
         // given
-        KAKAO_API.respond(KakaoApiStub.TOKEN_INFO, 400, """
+        SOCIAL_API.respond(SocialApiStub.KAKAO_TOKEN_INFO, 400, """
                 {"msg": "internal error", "code": -1}
                 """);
 
@@ -153,7 +153,7 @@ class SocialLoginApiTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.code").value("ERR_VALIDATION"))
                 .andExpect(jsonPath("$.errors[0].field").value("token"));
 
-        assertThat(KAKAO_API.receivedRequests()).isEmpty();
+        assertThat(SOCIAL_API.receivedRequests()).isEmpty();
     }
 
     @Test
@@ -164,11 +164,11 @@ class SocialLoginApiTest extends IntegrationTestSupport {
 
         // then
         response.andExpect(status().isBadRequest());
-        assertThat(KAKAO_API.receivedRequests()).isEmpty();
+        assertThat(SOCIAL_API.receivedRequests()).isEmpty();
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"GOOGLE", "APPLE", "NAVER"})
+    @ValueSource(strings = {"APPLE", "NAVER"})
     @DisplayName("아직 지원하지 않는 소셜 서비스는 400이다")
     void unsupportedProviderIsValidationError(String provider) throws Exception {
         // when
@@ -178,8 +178,49 @@ class SocialLoginApiTest extends IntegrationTestSupport {
         response.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("ERR_VALIDATION"));
     }
 
+    @Test
+    @DisplayName("Google ID 토큰으로 처음 로그인하면 가입용 토큰을, 가입한 뒤에는 가늠 토큰을 받는다")
+    void googleAccountSignsUpAndSignsIn() throws Exception {
+        // given
+        SOCIAL_API.respond(SocialApiStub.GOOGLE_JWK_SET, 200, ID_TOKENS.jwkSetJson());
+        String idToken = ID_TOKENS.issue(claims -> claims.issuer("https://accounts.google.com")
+                .audience(GOOGLE_CLIENT_ID)
+                .subject("google-subject")
+                .claim("email", "bear@gmail.com")
+                .claim("email_verified", true));
+
+        // when: 처음 로그인한다
+        ResultActions firstResponse = login("GOOGLE", idToken);
+
+        // then
+        firstResponse
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("SIGNUP_REQUIRED"))
+                .andExpect(jsonPath("$.data.email").value("bear@gmail.com"));
+
+        // when: 가입한 뒤 다시 로그인한다
+        signUp(firstResponse).andExpect(status().isCreated());
+        ResultActions secondResponse = login("GOOGLE", idToken);
+
+        // then
+        secondResponse
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("SIGNED_IN"))
+                .andExpect(jsonPath("$.data.user.provider").value("GOOGLE"));
+    }
+
+    private ResultActions signUp(ResultActions loginResponse) throws Exception {
+        String signupToken =
+                JsonPath.read(loginResponse.andReturn().getResponse().getContentAsString(), "$.data.signupToken");
+        return mockMvc.perform(post("/api/v1/auth/signup")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"signupToken": "%s", "nickname": "장보는곰", "agreements": {"terms": true, "privacy": true}}
+                        """.formatted(signupToken)));
+    }
+
     private static void kakaoAcceptsToken() {
-        KAKAO_API.respond(KakaoApiStub.TOKEN_INFO, 200, """
+        SOCIAL_API.respond(SocialApiStub.KAKAO_TOKEN_INFO, 200, """
                 {"id": %d, "expires_in": 7199, "app_id": %d}
                 """.formatted(MEMBER_NUMBER, KAKAO_APP_ID));
     }

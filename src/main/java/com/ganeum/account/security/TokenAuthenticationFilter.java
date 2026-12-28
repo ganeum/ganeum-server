@@ -13,6 +13,7 @@ import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -27,6 +28,7 @@ public class TokenAuthenticationFilter extends OncePerRequestFilter {
 
     private final GuestTokenService guestTokenService;
     private final AccessTokenService accessTokenService;
+    private final AdminAccounts adminAccounts;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
@@ -36,12 +38,19 @@ public class TokenAuthenticationFilter extends OncePerRequestFilter {
             findAccount(authorizationHeader.substring(BEARER_PREFIX.length()))
                     .ifPresent(account -> SecurityContextHolder.getContext()
                             .setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
-                                    account,
-                                    null,
-                                    List.of(new SimpleGrantedAuthority(
-                                            "ROLE_" + account.role().name())))));
+                                    account, null, authoritiesOf(account))));
         }
         filterChain.doFilter(request, response);
+    }
+
+    // 관리자도 회원이므로 회원 권한에 관리자 권한을 더한다. 바꿔치기하면 관리자가 회원 전용 API를 부르지 못한다.
+    private List<GrantedAuthority> authoritiesOf(LoginAccount account) {
+        GrantedAuthority accountAuthority =
+                new SimpleGrantedAuthority("ROLE_" + account.role().name());
+        if (adminAccounts.contains(account)) {
+            return List.of(accountAuthority, new SimpleGrantedAuthority("ROLE_ADMIN"));
+        }
+        return List.of(accountAuthority);
     }
 
     private Optional<LoginAccount> findAccount(String token) {

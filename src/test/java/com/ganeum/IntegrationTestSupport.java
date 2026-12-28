@@ -33,7 +33,8 @@ import org.springframework.test.web.servlet.ResultActions;
         properties = {
             "ganeum.jwt-secret=" + IntegrationTestSupport.JWT_SECRET,
             "ganeum.kakao.app-id=" + IntegrationTestSupport.KAKAO_APP_ID,
-            "ganeum.google.client-ids=" + IntegrationTestSupport.GOOGLE_CLIENT_ID
+            "ganeum.google.client-ids=" + IntegrationTestSupport.GOOGLE_CLIENT_ID,
+            "ganeum.admin.account-ids=" + IntegrationTestSupport.ADMIN_ID
         })
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
@@ -41,6 +42,7 @@ public abstract class IntegrationTestSupport {
 
     protected static final String JWT_SECRET = "ganeum-test-jwt-secret-at-least-32-bytes";
     protected static final long KAKAO_APP_ID = 1234L;
+    protected static final long ADMIN_ID = 9001L;
     protected static final String GOOGLE_CLIENT_ID = "ganeum.apps.googleusercontent.com";
     // 서버가 받은 공개 키를 계속 가지고 있으므로, 테스트마다 키를 새로 만들면 서명이 맞지 않는다.
     protected static final IdTokenIssuer ID_TOKENS = new IdTokenIssuer();

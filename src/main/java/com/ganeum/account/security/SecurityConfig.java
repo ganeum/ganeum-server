@@ -18,6 +18,7 @@ public class SecurityConfig {
 
     private final GuestTokenService guestTokenService;
     private final AccessTokenService accessTokenService;
+    private final AdminAccounts adminAccounts;
     private final SecurityErrorHandler securityErrorHandler;
 
     @Bean
@@ -40,12 +41,14 @@ public class SecurityConfig {
                         // 회원 전용 API를 만들면 반드시 여기에 더한다.
                         .requestMatchers("/api/v1/users/**", "/api/v1/bookmarks/**")
                         .hasRole("MEMBER")
+                        .requestMatchers("/api/v1/admin/**")
+                        .hasRole("ADMIN")
                         .anyRequest()
                         .authenticated())
                 .exceptionHandling(errors ->
                         errors.authenticationEntryPoint(securityErrorHandler).accessDeniedHandler(securityErrorHandler))
                 .addFilterBefore(
-                        new TokenAuthenticationFilter(guestTokenService, accessTokenService),
+                        new TokenAuthenticationFilter(guestTokenService, accessTokenService, adminAccounts),
                         UsernamePasswordAuthenticationFilter.class)
                 .build();
     }

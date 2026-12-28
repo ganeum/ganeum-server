@@ -51,7 +51,8 @@ public class SignupTokenService {
                 .build();
         JwtTimestampValidator expiryValidator = new JwtTimestampValidator(Duration.ZERO);
         expiryValidator.setClock(clock);
-        // 종류를 확인하지 않으면 회원의 access 토큰도 가입용 토큰으로 통과한다.
+        // 회원의 access 토큰도 서명 키가 같아서, 종류를 확인하지 않으면 여기서 걸러지지 않는다.
+        // 그러면 access 토큰에 없는 provider를 읽다가 401이 아니라 500으로 답한다.
         jwtDecoder.setJwtValidator(
                 new DelegatingOAuth2TokenValidator<>(expiryValidator, new JwtTypeValidator(TOKEN_TYPE)));
     }

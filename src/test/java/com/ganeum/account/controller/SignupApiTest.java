@@ -15,6 +15,7 @@ import com.ganeum.account.entity.SocialProvider;
 import com.ganeum.account.repository.command.AccountRepository;
 import com.ganeum.account.repository.command.RefreshTokenRepository;
 import com.ganeum.account.service.AccessTokenService;
+import com.ganeum.account.service.GuestTokenService;
 import com.ganeum.account.service.SignupTokenService;
 import com.jayway.jsonpath.JsonPath;
 import java.time.Clock;
@@ -23,6 +24,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.DisplayName;
@@ -128,6 +130,25 @@ class SignupApiTest extends IntegrationTestSupport {
         // then
         response.andExpect(status().isCreated());
         assertThat(accountRepository.count()).isOne();
+    }
+
+    @Test
+    @DisplayName("90일이 지난 비회원 토큰을 보내면 새 계정으로 가입하고, 비회원 계정은 그대로 남는다")
+    void expiredGuestTokenDoesNotBlockSignup() throws Exception {
+        // given
+        Clock ninetyOneDaysAgo = Clock.fixed(Instant.now().minus(Duration.ofDays(91)), ZoneOffset.UTC);
+        String expiredGuestToken = new GuestTokenService(accountRepository, ninetyOneDaysAgo)
+                .issueGuestToken(UUID.randomUUID())
+                .guestToken();
+        Long guestId = accountRepository.findAll().getFirst().getId();
+
+        // when
+        ResultActions response = signUp(signupRequest(issueSignupToken(MEMBER_NUMBER), expiredGuestToken));
+
+        // then
+        response.andExpect(status().isCreated());
+        assertThat(accountRepository.count()).isEqualTo(2);
+        assertThat(accountRepository.findById(guestId).orElseThrow().getKind()).isEqualTo(AccountKind.GUEST);
     }
 
     @Test
@@ -277,6 +298,8 @@ class SignupApiTest extends IntegrationTestSupport {
             "nickname": "장보는곰"                                                              | agreements
             "nickname": "장보는곰", "agreements": {"terms": false, "privacy": true}             | agreements.terms
             "nickname": "장보는곰", "agreements": {"terms": true, "privacy": false}             | agreements.privacy
+            "nickname": "장보는곰", "agreements": {"privacy": true}                             | agreements.terms
+            "nickname": "장보는곰", "agreements": {"terms": true}                               | agreements.privacy
             "nickname": "장보는곰", "agreements": {"terms": true, "privacy": true}, "defaults": {"region": "29"} | defaults.region
             "nickname": "장보는곰", "agreements": {"terms": true, "privacy": true}, "defaults": {"channel": "MART"} | defaults.channel
             "nickname": "장보는곰", "agreements": {"terms": true, "privacy": true}, "defaults": {"period": "2M"} | defaults.period

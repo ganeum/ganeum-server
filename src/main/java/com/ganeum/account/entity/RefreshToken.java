@@ -39,6 +39,10 @@ public class RefreshToken {
 
     private Instant expiresAt;
 
+    private Instant usedAt;
+
+    private Instant revokedAt;
+
     private Instant createdAt;
 
     public static RefreshToken create(Long accountId, byte[] tokenHash, UUID familyId, Instant expiresAt) {
@@ -48,6 +52,22 @@ public class RefreshToken {
         refreshToken.familyId = familyId;
         refreshToken.expiresAt = expiresAt;
         return refreshToken;
+    }
+
+    public boolean isUsed() {
+        return usedAt != null;
+    }
+
+    public boolean isRevoked() {
+        return revokedAt != null;
+    }
+
+    public boolean isExpiredAt(Instant now) {
+        return !expiresAt.isAfter(now);
+    }
+
+    public void markUsed(Instant usedAt) {
+        this.usedAt = usedAt;
     }
 
     @PrePersist

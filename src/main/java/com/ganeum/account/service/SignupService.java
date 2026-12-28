@@ -15,6 +15,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.resilience.annotation.Retryable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +33,8 @@ public class SignupService {
 
     // 기본 격리 수준에서는 없는 비회원 토큰을 잠그며 찾을 때 그 주변에 새 행을 넣는 것까지 막는다.
     // 그러면 이미 없어진 비회원 토큰으로 동시에 가입하는 사람들이 서로를 기다리다 교착으로 실패한다.
+    // 그래도 같은 소셜 계정의 가입이 동시에 오면 유일 키에서 교착이 날 수 있어, 그때는 트랜잭션을 처음부터 다시 실행한다.
+    @Retryable(includes = PessimisticLockingFailureException.class, delay = 50, jitter = 25)
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public SignupResponse signUp(SignupRequest request) {
         SignupClaims claims = signupTokenService

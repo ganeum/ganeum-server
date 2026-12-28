@@ -27,4 +27,13 @@ public class CatalogVersion {
     private int productCount;
 
     private Instant createdAt;
+
+    public static CatalogVersion create(String version, int itemCount, int productCount, Instant createdAt) {
+        CatalogVersion catalogVersion = new CatalogVersion();
+        catalogVersion.version = version;
+        catalogVersion.itemCount = itemCount;
+        catalogVersion.productCount = productCount;
+        catalogVersion.createdAt = createdAt;
+        return catalogVersion;
+    }
 }

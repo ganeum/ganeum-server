@@ -30,4 +30,25 @@ public class Category {
     private JudgeSource judgeSource;
 
     private boolean retired;
+
+    public static Category create(long id, String name, int chipOrder, JudgeSource judgeSource) {
+        Category category = new Category();
+        category.id = id;
+        category.name = name;
+        category.chipOrder = chipOrder;
+        category.judgeSource = judgeSource;
+        return category;
+    }
+
+    public void rename(String name) {
+        this.name = name;
+    }
+
+    public void changeChipOrder(int chipOrder) {
+        this.chipOrder = chipOrder;
+    }
+
+    public void changeRetired(boolean retired) {
+        this.retired = retired;
+    }
 }

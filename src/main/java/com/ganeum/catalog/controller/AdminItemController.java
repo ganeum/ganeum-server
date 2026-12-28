@@ -1,14 +1,18 @@
 package com.ganeum.catalog.controller;
 
 import com.ganeum.account.LoginAccount;
+import com.ganeum.catalog.dto.AdminItemListResponse;
 import com.ganeum.catalog.dto.AdminItemResponse;
 import com.ganeum.catalog.dto.ItemAliasRequest;
 import com.ganeum.catalog.dto.ItemCreateRequest;
 import com.ganeum.catalog.dto.ItemSourceCodeCreateRequest;
 import com.ganeum.catalog.dto.ItemSourceCodeUpdateRequest;
 import com.ganeum.catalog.dto.ItemUpdateRequest;
+import com.ganeum.catalog.service.AdminCatalogService;
 import com.ganeum.catalog.service.CatalogEditService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import java.net.URI;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -21,6 +25,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
@@ -30,7 +35,15 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 @RequiredArgsConstructor
 public class AdminItemController {
 
+    private final AdminCatalogService adminCatalogService;
     private final CatalogEditService catalogEditService;
+
+    @GetMapping
+    public AdminItemListResponse getItems(
+            @RequestParam(required = false) String cursor,
+            @RequestParam(defaultValue = "50") @Min(1) @Max(300) int limit) {
+        return adminCatalogService.getItems(cursor, limit);
+    }
 
     @GetMapping("/{itemId}")
     public AdminItemResponse getItem(@PathVariable long itemId) {

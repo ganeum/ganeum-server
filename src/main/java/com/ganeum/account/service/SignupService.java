@@ -31,16 +31,15 @@ public class SignupService {
     private final AccountRepository accountRepository;
     private final Clock clock;
 
-    // 기본 격리 수준에서는 없는 비회원 토큰을 잠그며 찾을 때 그 주변에 새 행을 넣는 것까지 막는다.
-    // 그러면 이미 없어진 비회원 토큰으로 동시에 가입하는 사람들이 서로를 기다리다 교착으로 실패한다.
-    // 그래도 계정을 지운 직후 같은 소셜 계정의 가입이 동시에 오면 유일 키에서 교착이 날 수 있어, 처음부터 다시 실행한다.
+    // 계정을 지운 직후 같은 소셜 계정으로 동시에 가입할 때 생기는 유일 키 교착을 재시도로 푼다.
     @Retryable(includes = PessimisticLockingFailureException.class, delay = 50, jitter = 25)
+    // 없는 비회원 토큰으로 동시에 가입할 때 생기는 교착을 막는다.
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public SignupResponse signUp(SignupRequest request) {
         SignupClaims claims = signupTokenService
                 .readValidToken(request.signupToken())
                 .orElseThrow(() -> new ApiException(ErrorCode.UNAUTHENTICATED, "가입 시간이 지났어요. 다시 로그인해 주세요."));
-        // 만료된 비회원 토큰으로도 가입은 되어야 하므로, 쓸 수 없는 토큰은 오류로 답하지 않고 새 계정을 만든다.
+        // 만료된 비회원 토큰 때문에 가입이 막히지 않게 새 계정을 만든다.
         Optional<Account> guest = guestTokenService.findValidGuestForUpdate(request.guestToken());
         if (accountRepository.existsByProviderAndProviderSubject(claims.provider(), claims.providerSubject())) {
             throw alreadyJoined();
@@ -57,7 +56,7 @@ public class SignupService {
         return new SignupResponse(tokens.accessToken(), tokens.refreshToken(), UserResponse.from(member));
     }
 
-    // 같은 소셜 계정의 가입 요청이 동시에 오면 둘 다 위의 확인을 통과하므로, 유일 키 위반도 409로 바꾼다.
+    // 동시에 온 가입 요청은 위의 확인을 함께 통과할 수 있다.
     private Account saveMember(Account account) {
         try {
             return accountRepository.saveAndFlush(account);

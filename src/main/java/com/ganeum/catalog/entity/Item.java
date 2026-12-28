@@ -72,7 +72,7 @@ public class Item {
         this.displayName = displayName;
     }
 
-    // DB에서 읽은 값은 소수 둘째 자리까지 있다. 자릿수를 맞추지 않으면 100과 100.00이 다른 값으로 기록된다.
+    // 자릿수를 맞추지 않으면 100과 100.00이 다른 값으로 기록된다.
     public void changeCompareBasis(BigDecimal amount, CompareUnit unit, String label) {
         this.compareAmount = amount.setScale(2);
         this.compareUnit = unit;

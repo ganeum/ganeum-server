@@ -14,7 +14,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
 
-/** 소셜 로그인 제공자 대신 응답하는 HTTP 서버. 정하지 않은 경로는 404로 답한다. */
 public final class SocialApiStub {
 
     public static final String KAKAO_TOKEN_INFO = "/v1/user/access_token_info";

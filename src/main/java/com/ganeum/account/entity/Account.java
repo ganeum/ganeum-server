@@ -19,8 +19,7 @@ import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-/** 회원과 비회원을 한 테이블에 둔다. 가입하면 같은 행이 GUEST에서 MEMBER로 바뀐다. */
-// 바뀐 칼럼만 UPDATE한다. 없애면 모든 칼럼을 다시 써서, 닉네임과 비교 기본값을 동시에 바꿀 때 하나가 되돌아간다.
+// 닉네임과 비교 기본값을 동시에 바꿀 때 한쪽이 옛 값으로 되돌아가는 것을 막는다.
 @DynamicUpdate
 @Entity
 @Table(name = "account")
@@ -85,7 +84,7 @@ public class Account {
         return account;
     }
 
-    /** 비회원으로 쓰지 않고 바로 가입하는 사람의 계정. 저장하기 전에 {@link #joinAsMember}를 불러야 한다. */
+    /** 저장하기 전에 {@link #joinAsMember}를 불러야 한다. */
     public static Account createEmpty() {
         return new Account();
     }

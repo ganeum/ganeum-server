@@ -31,7 +31,7 @@ public class SignupTokenService {
 
     private static final String TOKEN_TYPE = "signup+jwt";
 
-    // access 토큰과 서명 키가 같다. 종류를 구분하지 않으면 소셜 회원번호가 가늠 계정 id로 읽혀 남의 계정으로 인증된다.
+    // access 토큰과 서명 키가 같아서, 종류가 없으면 가입용 토큰이 access 토큰으로 통한다.
     private static final JwsHeader HEADER =
             JwsHeader.with(MacAlgorithm.HS256).type(TOKEN_TYPE).build();
 
@@ -51,8 +51,6 @@ public class SignupTokenService {
                 .build();
         JwtTimestampValidator expiryValidator = new JwtTimestampValidator(Duration.ZERO);
         expiryValidator.setClock(clock);
-        // 회원의 access 토큰도 서명 키가 같아서, 종류를 확인하지 않으면 여기서 걸러지지 않는다.
-        // 그러면 access 토큰에 없는 provider를 읽다가 401이 아니라 500으로 답한다.
         jwtDecoder.setJwtValidator(
                 new DelegatingOAuth2TokenValidator<>(expiryValidator, new JwtTypeValidator(TOKEN_TYPE)));
     }

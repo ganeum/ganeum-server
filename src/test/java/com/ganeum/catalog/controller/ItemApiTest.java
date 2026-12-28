@@ -26,7 +26,6 @@ class ItemApiTest extends IntegrationTestSupport {
 
     String token;
 
-    // 채소 품목 3개(그중 3번은 사용 중지)와 가공식품 품목 2개. 라면(11번)에만 상품 2개(그중 하나는 사용 중지)가 있다.
     @BeforeEach
     void setUpCatalog() throws Exception {
         dslContext

@@ -25,8 +25,7 @@ public class GuestTokenService {
     private final AccountRepository accountRepository;
     private final Clock clock;
 
-    // 같은 deviceId로 다시 불러도 기존 계정을 찾아 주지 않고 새 비회원 계정을 만든다.
-    // 찾아 주면 deviceId만 알아낸 사람이 남의 계정으로 들어갈 수 있다.
+    // deviceId로 기존 계정을 찾아 주면 남의 계정에 들어갈 수 있다.
     @Transactional
     public GuestTokenResponse issueGuestToken(UUID deviceId) {
         String guestToken = OpaqueToken.generate(GUEST_TOKEN_PREFIX);
@@ -43,8 +42,7 @@ public class GuestTokenService {
                 .map(account -> new LoginAccount(account.getId(), AccountRole.GUEST));
     }
 
-    // 잠그지 않으면 같은 비회원 토큰으로 동시에 온 두 요청이 한 비회원 계정을 서로 다른 회원에게 넘길 수 있다.
-    // 잠금은 부른 쪽의 트랜잭션이 끝날 때까지 유지되어야 하므로, 트랜잭션 없이 부르면 예외를 낸다.
+    // 같은 비회원 토큰으로 동시에 가입해 한 계정이 두 회원에게 넘어가는 것을 막는다.
     @Transactional(propagation = Propagation.MANDATORY)
     public Optional<Account> findValidGuestForUpdate(String guestToken) {
         if (guestToken == null) {

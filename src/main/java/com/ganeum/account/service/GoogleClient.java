@@ -7,7 +7,6 @@ import java.util.Set;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-/** 앱이 Google SDK에서 받은 ID 토큰을 확인한다. */
 @Component
 public class GoogleClient implements SocialClient {
 

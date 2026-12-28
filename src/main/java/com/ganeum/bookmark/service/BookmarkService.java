@@ -30,7 +30,7 @@ import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.resilience.annotation.Retryable;
 import org.springframework.stereotype.Service;
 
-// 트랜잭션으로 묶지 않는다. 묶으면 유일 키 위반 뒤의 재조회가 500이 되고, 다른 요청이 방금 커밋한 행도 못 읽는다.
+// 유일 키 위반 뒤에 다시 조회해야 해서 트랜잭션으로 묶지 않는다.
 @Service
 @RequiredArgsConstructor
 public class BookmarkService {
@@ -57,8 +57,7 @@ public class BookmarkService {
         return toListResponse(fetchedBookmarks, limit);
     }
 
-    // 북마크를 지운 직후 같은 북마크를 추가하는 요청이 동시에 오면, 유일 키를 검사하며 건 잠금끼리 서로를 기다리다 교착이 난다.
-    // 취소된 요청을 다시 실행하면 먼저 추가된 북마크를 찾아 돌려준다.
+    // 지운 직후 같은 북마크를 동시에 추가할 때 생기는 유일 키 교착을 재시도로 푼다.
     @Retryable(includes = PessimisticLockingFailureException.class, delay = 50, jitter = 25)
     public BookmarkAddResult addItem(long accountId, BookmarkItemRequest request) {
         BookmarkItemTarget item = bookmarkTargetQueryRepository
@@ -79,7 +78,6 @@ public class BookmarkService {
         }
     }
 
-    // addItem과 같은 이유로 다시 실행한다.
     @Retryable(includes = PessimisticLockingFailureException.class, delay = 50, jitter = 25)
     public BookmarkAddResult addProduct(long accountId, BookmarkProductRequest request) {
         BookmarkProductTarget product = bookmarkTargetQueryRepository

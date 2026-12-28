@@ -26,8 +26,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.web.servlet.ResultActions;
 
-// TOKEN_REQUIRED_ENDPOINT에는 아직 컨트롤러가 없다. Spring Security는 컨트롤러를 찾기 전에 인증부터 확인하므로
-// 인증에서 막히면 401이, 통과하면 404가 온다. 컨트롤러가 생기면 기대하는 응답을 고쳐야 한다.
+// 아직 컨트롤러가 없는 경로라, 인증을 통과하면 404가 온다.
 class AuthenticationTest extends IntegrationTestSupport {
 
     static final String TOKEN_REQUIRED_ENDPOINT = "/api/v1/price-checks";

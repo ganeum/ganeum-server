@@ -21,7 +21,7 @@ public record SignupRequest(
         }
     }
 
-    // boolean으로 바꾸면 값이 빠졌을 때 검증하기 전에 JSON 변환에서 실패해, 어느 약관이 빠졌는지 알려 주지 못한다.
+    // boolean으로 바꾸면 어느 약관이 빠졌는지 알려 주지 못한다.
     public record Agreements(
             @NotNull(message = "이용약관에 동의해 주세요.") @AssertTrue(message = "이용약관에 동의해 주세요.")
             Boolean terms,

@@ -8,7 +8,6 @@ import tools.jackson.core.JsonGenerator;
 import tools.jackson.databind.SerializationContext;
 import tools.jackson.databind.ser.std.StdSerializer;
 
-/** 응답의 Instant를 한국 시각(+09:00)으로 쓴다. DB와 서비스는 UTC만 다룬다. */
 @JacksonComponent
 public class KstInstantSerializer extends StdSerializer<Instant> {
 

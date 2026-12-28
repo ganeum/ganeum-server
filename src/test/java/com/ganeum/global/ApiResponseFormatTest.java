@@ -180,7 +180,6 @@ class ApiResponseFormatTest {
 
         @GetMapping("/sample")
         Sample sample() {
-            // 2026-11-24 01:31 UTC = 한국 시각 10:31
             return new Sample("계란", Instant.parse("2026-11-24T01:31:00Z"), LocalDate.of(2026, 11, 6));
         }
 

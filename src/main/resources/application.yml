@@ -7,10 +7,8 @@ spring:
   jpa:
     open-in-view: false
     hibernate:
-      # 스키마는 Flyway가 관리한다. Hibernate는 엔티티와 테이블이 맞는지만 확인한다.
       ddl-auto: validate
     properties:
-      # 시각은 UTC로 저장한다.
       hibernate.jdbc.time_zone: UTC
 ganeum:
   kakao:
@@ -27,6 +25,5 @@ ganeum:
     client-ids: com.ganeum.ios
     timeout: 3s
   admin:
-    # 관리자의 회원 번호. 비어 있으면 아무도 관리자 API를 부를 수 없다. 여러 명이면 쉼표로 나눈다.
-    # 이미 가입한 회원의 번호만 적는다. 아직 없는 번호를 적으면 나중에 그 번호로 가입한 사람이 관리자가 된다.
+    # 쉼표로 나눈다. 아직 없는 번호를 적으면 나중에 그 번호로 가입한 사람이 관리자가 된다.
     account-ids: ""

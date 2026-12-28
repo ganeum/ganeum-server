@@ -18,7 +18,6 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.util.UriBuilder;
 
-/** 앱이 카카오 SDK에서 받은 access 토큰으로 카카오에 회원번호와 이메일을 물어본다. */
 @Slf4j
 @Component
 public class KakaoClient implements SocialClient {

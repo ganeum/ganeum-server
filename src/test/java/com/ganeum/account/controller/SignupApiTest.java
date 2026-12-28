@@ -41,7 +41,7 @@ import org.springframework.test.web.servlet.ResultActions;
 class SignupApiTest extends IntegrationTestSupport {
 
     static final String MEMBER_NUMBER = "4123456789";
-    static final String BOOKMARKS = "/api/v1/bookmarks/items";
+    static final String CATALOG_SEARCH = "/api/v1/search?q=ramen";
 
     @Autowired
     AccountRepository accountRepository;
@@ -112,8 +112,8 @@ class SignupApiTest extends IntegrationTestSupport {
 
         // when: 가입한 뒤에 회원 토큰과 비회원 토큰으로 요청한다
         String accessToken = read(signupResponse, "$.data.accessToken");
-        ResultActions memberResponse = getBookmarks(accessToken);
-        ResultActions guestResponse = getBookmarks(guestToken);
+        ResultActions memberResponse = searchCatalog(accessToken);
+        ResultActions guestResponse = searchCatalog(guestToken);
 
         // then
         memberResponse.andExpect(status().isOk());
@@ -202,7 +202,7 @@ class SignupApiTest extends IntegrationTestSupport {
 
         // then
         response.andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ERR_CONFLICT"));
-        getBookmarks(guestToken).andExpect(status().isOk());
+        searchCatalog(guestToken).andExpect(status().isOk());
     }
 
     @Test
@@ -340,8 +340,8 @@ class SignupApiTest extends IntegrationTestSupport {
                 .content(requestBody));
     }
 
-    private ResultActions getBookmarks(String token) throws Exception {
-        return mockMvc.perform(get(BOOKMARKS).header(HttpHeaders.AUTHORIZATION, "Bearer " + token));
+    private ResultActions searchCatalog(String token) throws Exception {
+        return mockMvc.perform(get(CATALOG_SEARCH).header(HttpHeaders.AUTHORIZATION, "Bearer " + token));
     }
 
     private static String read(ResultActions response, String path) throws Exception {

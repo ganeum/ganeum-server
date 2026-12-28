@@ -102,7 +102,7 @@ class BookmarkAddApiTest extends BookmarkApiTestSupport {
     @DisplayName("다른 계정이 같은 것을 저장하면 그 계정의 북마크가 따로 생긴다")
     void anotherAccountGetsItsOwnBookmark() throws Exception {
         // given
-        String otherToken = issueGuestToken();
+        String otherToken = accessTokenService.issueAccessToken(OTHER_MEMBER_ID);
 
         // when
         ResultActions myResponse = addItem(token, EGG_30);

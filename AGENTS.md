@@ -52,6 +52,7 @@ API 명세, 테이블 설계, 제품 규칙은 Obsidian 보관소의 `~/Desktop/
 
 - 컨트롤러는 요청한 계정을 `@AuthenticationPrincipal LoginAccount account`로 받는다.
 - 토큰 없이 부를 수 있는 것은 `/api/v1/auth/**`와 `/actuator/health`뿐이다. 회원 전용 API를 만들면 `SecurityConfig`의 회원 전용 목록에 더한다.
+- 가격 확인은 비회원도 하고, 저장은 회원만 한다. 북마크, 판정 이력, 구매 기록 API는 회원 전용이다.
 
 ## 테스트
 

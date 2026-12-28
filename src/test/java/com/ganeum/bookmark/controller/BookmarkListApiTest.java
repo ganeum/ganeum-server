@@ -162,7 +162,7 @@ class BookmarkListApiTest extends BookmarkApiTestSupport {
     @DisplayName("다른 계정에는 내 북마크가 보이지 않는다")
     void otherAccountDoesNotSeeMyBookmarks() throws Exception {
         // given
-        String otherToken = issueGuestToken();
+        String otherToken = accessTokenService.issueAccessToken(OTHER_MEMBER_ID);
         addItem(token, EGG_30);
         addItem(otherToken, RAMEN_5);
         addProduct(token, SHIN_RAMEN);

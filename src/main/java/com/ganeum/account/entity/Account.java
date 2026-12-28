@@ -97,7 +97,7 @@ public class Account {
         this.termsAgreedAt = joinedAt;
         this.privacyAgreedAt = joinedAt;
         this.joinedAt = joinedAt;
-        // 비회원 토큰을 남겨 두면 가입한 뒤에도 그 토큰으로 회원의 기록을 읽고 고칠 수 있다.
+        // 비회원 토큰을 남겨 두면 로그아웃한 뒤에도 그 토큰으로 이 회원 계정의 요청을 보낼 수 있다.
         this.guestTokenHash = null;
         this.guestExpiresAt = null;
         this.deviceUuid = null;

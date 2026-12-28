@@ -34,7 +34,7 @@ public class SecurityConfig {
                         .permitAll()
                         // 여기에 없는 경로는 아래 authenticated()만 적용되어 비회원도 부를 수 있다.
                         // 회원 전용 API를 만들면 반드시 여기에 더한다.
-                        .requestMatchers("/api/v1/users/**")
+                        .requestMatchers("/api/v1/users/**", "/api/v1/bookmarks/**")
                         .hasRole("MEMBER")
                         .anyRequest()
                         .authenticated())

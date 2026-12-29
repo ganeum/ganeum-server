@@ -2,6 +2,7 @@ package com.ganeum.source.repository.bulk;
 
 import static com.ganeum.global.jooq.Tables.ONLINE_GROUP;
 import static com.ganeum.global.jooq.Tables.ONLINE_LISTING;
+import static org.jooq.impl.DSL.coalesce;
 import static org.jooq.impl.DSL.selectCount;
 import static org.jooq.impl.DSL.when;
 
@@ -18,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
+import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -53,7 +55,9 @@ public class OnlineGroupBulkRepository {
                 .insertInto(ONLINE_GROUP)
                 .set(groups.values())
                 .onDuplicateKeyUpdate()
-                .set(ONLINE_GROUP.WAITING_REASON, when(ONLINE_GROUP.STATUS.ne(WAITING), ONLINE_GROUP.WAITING_REASON))
+                .set(
+                        ONLINE_GROUP.WAITING_REASON,
+                        when(ONLINE_GROUP.STATUS.ne(WAITING).or(isReopened()), ONLINE_GROUP.WAITING_REASON))
                 .execute();
         Map<GroupKey, Long> groupIds = new HashMap<>();
         dslContext
@@ -99,6 +103,7 @@ public class OnlineGroupBulkRepository {
                 .update(ONLINE_GROUP)
                 .setNull(ONLINE_GROUP.WAITING_REASON)
                 .where(ONLINE_GROUP.STATUS.eq(WAITING), ONLINE_GROUP.ITEM_ID.in(itemIds))
+                .andNot(isReopened())
                 .execute();
     }
 
@@ -120,6 +125,59 @@ public class OnlineGroupBulkRepository {
                         .set(ONLINE_GROUP.STATUS, LINKED)
                         .where(ONLINE_GROUP.ID.in(batch))
                         .execute());
+    }
+
+    // 판매글을 읽는 배치와 잠금 순서를 맞추지 않으면 서로 기다리다가 한쪽이 취소된다.
+    public void lock(long groupId) {
+        dslContext
+                .select(ONLINE_GROUP.ID)
+                .from(ONLINE_GROUP)
+                .where(ONLINE_GROUP.ID.eq(groupId))
+                .forUpdate()
+                .fetch();
+    }
+
+    public void saveListingChoices(long groupId, List<ListingChoice> choices) {
+        dslContext
+                .batchUpdate(choices.stream()
+                        .map(OnlineGroupBulkRepository::toRecord)
+                        .toList())
+                .execute();
+        updateListingCounts(List.of(groupId));
+    }
+
+    public void changeStatus(long groupId, String status, WaitingReason waitingReason) {
+        dslContext
+                .update(ONLINE_GROUP)
+                .set(ONLINE_GROUP.STATUS, status)
+                .set(ONLINE_GROUP.WAITING_REASON, nameOf(waitingReason))
+                .where(ONLINE_GROUP.ID.eq(groupId))
+                .execute();
+    }
+
+    private static String nameOf(WaitingReason waitingReason) {
+        if (waitingReason == null) {
+            return null;
+        }
+        return waitingReason.name();
+    }
+
+    private static Condition isReopened() {
+        return coalesce(ONLINE_GROUP.WAITING_REASON, "").eq(WaitingReason.REOPENED.name());
+    }
+
+    private static OnlineListingRecord toRecord(ListingChoice choice) {
+        OnlineListingRecord record = new OnlineListingRecord();
+        record.setId(choice.listingId());
+        record.touched(false);
+        record.setParsedPack(choice.packCount());
+        if (choice.included()) {
+            record.setExcludedReason(null);
+        } else {
+            record.setExcludedReason(ExcludedReason.REMOVED.name());
+        }
+        record.touched(ONLINE_LISTING.EXCLUDED_REASON, true);
+        return record;
     }
 
     private static void forEachBatch(List<Long> ids, Consumer<List<Long>> consumer) {
@@ -164,6 +222,8 @@ public class OnlineGroupBulkRepository {
             return new ListingReading(listingId, null, null, reason);
         }
     }
+
+    public record ListingChoice(long listingId, Integer packCount, boolean included) {}
 
     private record GroupKey(long itemId, String cleanName, BigDecimal amount, String unit) {
 

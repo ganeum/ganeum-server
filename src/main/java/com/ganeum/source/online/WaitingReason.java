@@ -22,7 +22,8 @@ public enum WaitingReason {
     GENERIC_NAME("이름만으로는 어느 브랜드인지 알 수 없어요."),
     MANY_BRANDS("브랜드가 다른 판매글이 섞여 있어요."),
     MIXED_PRICE("한 개 값이 세 배 넘게 차이 나서 묶음 수를 잘못 읽었을 수 있어요."),
-    REPEATED_LISTING("한 판매자가 번호만 바꿔 올린 글뿐이라 상품 이름을 믿기 어려워요.");
+    REPEATED_LISTING("한 판매자가 번호만 바꿔 올린 글뿐이라 상품 이름을 믿기 어려워요."),
+    REOPENED("관리자가 연결을 취소했어요.");
 
     /** 온라인 판정에 필요한 판매글 수와 같다. */
     public static final int MIN_LISTINGS = 5;

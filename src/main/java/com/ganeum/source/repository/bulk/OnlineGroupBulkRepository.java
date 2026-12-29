@@ -94,6 +94,14 @@ public class OnlineGroupBulkRepository {
                 .execute();
     }
 
+    public void recheckWaitingGroups(Collection<Long> itemIds) {
+        dslContext
+                .update(ONLINE_GROUP)
+                .setNull(ONLINE_GROUP.WAITING_REASON)
+                .where(ONLINE_GROUP.STATUS.eq(WAITING), ONLINE_GROUP.ITEM_ID.in(itemIds))
+                .execute();
+    }
+
     public void markWaiting(WaitingReason reason, List<Long> groupIds) {
         forEachBatch(
                 groupIds,

@@ -9,6 +9,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -56,14 +57,49 @@ public class Product {
         product.id = id;
         product.origin = origin;
         product.sourceKey = sourceKey;
-        product.itemId = details.itemId();
-        product.name = details.name();
-        product.cleanName = ProductName.of(details.name()).cleanName();
-        product.specLabel = details.specLabel();
-        product.amount = details.amount();
-        product.amountUnit = details.amountUnit();
-        product.packCount = details.packCount();
+        product.changeDetails(details);
         product.createdAt = createdAt;
         return product;
+    }
+
+    public boolean update(ProductDetails details) {
+        String before = describe();
+        changeDetails(details);
+        retired = false;
+        return !before.equals(describe());
+    }
+
+    public void retire() {
+        retired = true;
+    }
+
+    private void changeDetails(ProductDetails details) {
+        itemId = details.itemId();
+        name = details.name();
+        cleanName = ProductName.of(details.name()).cleanName();
+        specLabel = details.specLabel();
+        amount = withScale(details.amount());
+        amountUnit = details.amountUnit();
+        packCount = details.packCount();
+    }
+
+    private String describe() {
+        return String.join(
+                "|",
+                String.valueOf(itemId),
+                name,
+                specLabel,
+                String.valueOf(amount),
+                String.valueOf(amountUnit),
+                String.valueOf(packCount),
+                String.valueOf(retired));
+    }
+
+    // DB의 자릿수와 맞추지 않으면 100과 100.00을 다른 값으로 보고 날마다 고친다.
+    private static BigDecimal withScale(BigDecimal amount) {
+        if (amount == null) {
+            return null;
+        }
+        return amount.setScale(2, RoundingMode.HALF_UP);
     }
 }

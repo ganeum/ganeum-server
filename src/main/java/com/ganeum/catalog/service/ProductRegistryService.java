@@ -10,14 +10,21 @@ import com.ganeum.catalog.entity.ProductSourceCode;
 import com.ganeum.catalog.repository.command.ProductRepository;
 import com.ganeum.catalog.repository.command.ProductSourceCodeRepository;
 import java.time.Clock;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 class ProductRegistryService implements ProductRegistry {
+
+    private static final double MAX_RETIRED_RATIO = 0.2;
 
     private final CatalogLock catalogLock;
     private final CatalogVersionService catalogVersionService;
@@ -44,6 +51,40 @@ class ProductRegistryService implements ProductRegistry {
         @Override
         public long addOnlineProduct(String sourceKey, ProductDetails details) {
             return add(ProductOrigin.ONLINE, sourceKey, details);
+        }
+
+        @Override
+        public SavedProduct saveCatalogProduct(String sourceKey, ProductDetails details) {
+            Optional<Product> existing = productRepository.findBySourceKey(sourceKey);
+            if (existing.isEmpty()) {
+                return new SavedProduct(add(ProductOrigin.CATALOG, sourceKey, details), true);
+            }
+            boolean updated = existing.get().update(details);
+            if (updated) {
+                changed = true;
+            }
+            return new SavedProduct(existing.get().getId(), updated);
+        }
+
+        @Override
+        public void retireUnlistedProducts(String sourceKeyPrefix, Set<String> listedSourceKeys) {
+            List<Product> activeProducts =
+                    productRepository.findBySourceKeyStartingWithAndRetiredFalse(sourceKeyPrefix);
+            List<Product> unlistedProducts = activeProducts.stream()
+                    .filter(product -> !listedSourceKeys.contains(product.getSourceKey()))
+                    .toList();
+            if (unlistedProducts.size() > activeProducts.size() * MAX_RETIRED_RATIO) {
+                log.error(
+                        "{} 상품 {}개 가운데 {}개가 한꺼번에 사라져서 사용을 중지하지 않았다",
+                        sourceKeyPrefix,
+                        activeProducts.size(),
+                        unlistedProducts.size());
+                return;
+            }
+            for (Product product : unlistedProducts) {
+                product.retire();
+                changed = true;
+            }
         }
 
         private long add(ProductOrigin origin, String sourceKey, ProductDetails details) {

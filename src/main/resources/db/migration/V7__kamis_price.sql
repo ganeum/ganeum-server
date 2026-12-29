@@ -1,0 +1,26 @@
+CREATE TABLE `kamis_price` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT 'KAMIS 소매가격 id',
+  `source_fetch_id` BIGINT NOT NULL COMMENT '수집 회차 id',
+  `survey_date` DATE NOT NULL COMMENT '조사일',
+  `category_code` VARCHAR(3) NOT NULL COMMENT '부류 코드',
+  `item_code` VARCHAR(4) NOT NULL COMMENT '품목 코드',
+  `item_name` VARCHAR(40) NOT NULL COMMENT '품목 이름',
+  `variety_code` VARCHAR(3) NOT NULL COMMENT '품종 코드',
+  `variety_name` VARCHAR(40) NOT NULL COMMENT '품종 이름',
+  `grade_code` VARCHAR(3) NOT NULL COMMENT '등급 코드',
+  `grade_name` VARCHAR(20) NOT NULL COMMENT '등급 이름',
+  `region_code` VARCHAR(4) NOT NULL COMMENT '지역 코드',
+  `region_name` VARCHAR(20) NOT NULL COMMENT '지역 이름',
+  -- 시장이 없을 때 NULL이면 유일 키가 중복을 막지 못해서 빈 문자열로 둔다.
+  `market_code` VARCHAR(10) NOT NULL DEFAULT '' COMMENT '시장 코드',
+  `market_name` VARCHAR(40) NOT NULL DEFAULT '' COMMENT '시장 이름',
+  `unit_size` DECIMAL(10,2) NOT NULL COMMENT '조사 단위 양',
+  `unit` VARCHAR(10) NOT NULL COMMENT '조사 단위 (g, 포기, 구)',
+  `price` INT UNSIGNED NOT NULL COMMENT '조사 가격 (원)',
+  `converted_price` INT UNSIGNED NULL COMMENT '환산 가격 (원)',
+  `registered_at` DATETIME(3) NULL COMMENT '출처 등록 시각',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_kamis_price` (`survey_date`, `item_code`, `variety_code`, `grade_code`, `region_code`, `market_code`),
+  KEY `idx_kamis_price_item` (`item_code`, `survey_date`),
+  KEY `idx_kamis_price_source_fetch` (`source_fetch_id`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = 'KAMIS 소매가격';

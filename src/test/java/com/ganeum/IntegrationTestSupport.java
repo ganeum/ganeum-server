@@ -36,7 +36,8 @@ import org.springframework.test.web.servlet.ResultActions;
             "ganeum.admin.account-ids=" + IntegrationTestSupport.ADMIN_ID,
             "ganeum.data-go-kr.service-key=" + IntegrationTestSupport.DATA_GO_KR_SERVICE_KEY,
             "ganeum.data-go-kr.retry-delay=0ms",
-            "ganeum.chamgagyeok.request-interval=0ms"
+            "ganeum.chamgagyeok.request-interval=0ms",
+            "ganeum.kamis.request-interval=0ms"
         })
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
@@ -68,6 +69,7 @@ public abstract class IntegrationTestSupport {
     @DynamicPropertySource
     static void useSourceApiStub(DynamicPropertyRegistry registry) {
         registry.add("ganeum.chamgagyeok.base-url", SOURCE_API::baseUrl);
+        registry.add("ganeum.kamis.base-url", () -> SOURCE_API.baseUrl() + "/kamis");
     }
 
     @BeforeEach

@@ -33,7 +33,10 @@ import org.springframework.test.web.servlet.ResultActions;
             "ganeum.jwt-secret=" + IntegrationTestSupport.JWT_SECRET,
             "ganeum.kakao.app-id=" + IntegrationTestSupport.KAKAO_APP_ID,
             "ganeum.google.client-ids=" + IntegrationTestSupport.GOOGLE_CLIENT_ID,
-            "ganeum.admin.account-ids=" + IntegrationTestSupport.ADMIN_ID
+            "ganeum.admin.account-ids=" + IntegrationTestSupport.ADMIN_ID,
+            "ganeum.data-go-kr.service-key=" + IntegrationTestSupport.DATA_GO_KR_SERVICE_KEY,
+            "ganeum.data-go-kr.retry-delay=0ms",
+            "ganeum.chamgagyeok.request-interval=0ms"
         })
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
@@ -42,10 +45,12 @@ public abstract class IntegrationTestSupport {
     protected static final String JWT_SECRET = "ganeum-test-jwt-secret-at-least-32-bytes";
     protected static final long KAKAO_APP_ID = 1234L;
     protected static final long ADMIN_ID = 9001L;
+    protected static final String DATA_GO_KR_SERVICE_KEY = "test+key/with=symbols";
     protected static final String GOOGLE_CLIENT_ID = "ganeum.apps.googleusercontent.com";
     // 서버가 받은 공개 키를 계속 가지고 있으므로, 테스트마다 키를 새로 만들면 서명이 맞지 않는다.
     protected static final IdTokenIssuer ID_TOKENS = new IdTokenIssuer();
     protected static final SocialApiStub SOCIAL_API = new SocialApiStub();
+    protected static final SourceApiStub SOURCE_API = new SourceApiStub();
 
     @Autowired
     protected MockMvc mockMvc;
@@ -60,9 +65,15 @@ public abstract class IntegrationTestSupport {
         registry.add("ganeum.apple.jwk-set-uri", () -> SOCIAL_API.baseUrl() + SocialApiStub.APPLE_JWK_SET);
     }
 
+    @DynamicPropertySource
+    static void useSourceApiStub(DynamicPropertyRegistry registry) {
+        registry.add("ganeum.chamgagyeok.base-url", SOURCE_API::baseUrl);
+    }
+
     @BeforeEach
-    void resetSocialApi() {
+    void resetExternalApis() {
         SOCIAL_API.reset();
+        SOURCE_API.reset();
     }
 
     @BeforeEach

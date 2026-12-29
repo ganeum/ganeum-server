@@ -46,6 +46,7 @@ API 명세, 테이블 설계, 제품 규칙은 Obsidian 보관소의 `~/Desktop/
 - 스키마는 Flyway(`src/main/resources/db/migration`)로만 바꾼다. 이미 적용된 파일은 주석도 고치지 않는다(체크섬이 달라진다).
 - API 응답용 조회(목록, 상세, 집계, 검색)는 jOOQ로 `repository/query/XxxQueryRepository`에 쓰고 DTO로 바로 받는다.
 - 엔티티를 읽어 고치고 저장하는 일과 그 전의 `findById` 같은 단순 조회는 JPA로 `repository/command/XxxRepository`에 쓴다.
+- 수집한 가격처럼 한 번에 수천 행을 넣는 일은 jOOQ로 `repository/bulk/XxxBulkRepository`에 쓴다. JPA는 한 행씩 넣어서 느리다.
 - 같은 트랜잭션에서 JPA로 바꾼 것을 jOOQ로 읽기 전에 `entityManager.flush()`를 부른다.
 - jOOQ 클래스(`com.ganeum.global.jooq`)는 빌드할 때 마이그레이션으로 만들어진다. 직접 고치지 않는다. Docker가 필요하다.
 

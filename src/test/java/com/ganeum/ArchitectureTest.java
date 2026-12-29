@@ -70,9 +70,9 @@ class ArchitectureTest {
             .resideInAPackage("..repository.command..");
 
     @ArchTest
-    static final ArchRule onlyQueryRepositoriesUseJooq = noClasses()
+    static final ArchRule onlyQueryAndBulkRepositoriesUseJooq = noClasses()
             .that()
-            .resideOutsideOfPackages("..repository.query..", "com.ganeum.global.jooq..")
+            .resideOutsideOfPackages("..repository.query..", "..repository.bulk..", "com.ganeum.global.jooq..")
             .should()
             .dependOnClassesThat()
             .areAssignableTo(DSLContext.class);

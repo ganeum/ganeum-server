@@ -24,6 +24,13 @@ ganeum:
     # iOS 앱의 번들 ID. 앱의 app.json에 있는 bundleIdentifier와 같아야 한다.
     client-ids: com.ganeum.ios
     timeout: 3s
+  data-go-kr:
+    service-key: ""
+    retry-delay: 1s
+  chamgagyeok:
+    base-url: https://apis.data.go.kr/B551919/ProductPriceInfoService
+    timeout: 30s
+    request-interval: 350ms
   admin:
     # 쉼표로 나눈다. 아직 없는 번호를 적으면 나중에 그 번호로 가입한 사람이 관리자가 된다.
     account-ids: ""

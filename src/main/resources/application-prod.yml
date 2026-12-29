@@ -5,5 +5,7 @@ ganeum:
     app-id: ${KAKAO_APP_ID}
   google:
     client-ids: ${GOOGLE_CLIENT_IDS:}
+  data-go-kr:
+    service-key: ${DATA_GO_KR_SERVICE_KEY:}
   admin:
     account-ids: ${ADMIN_ACCOUNT_IDS:}

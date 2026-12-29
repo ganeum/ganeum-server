@@ -33,8 +33,7 @@ public class SocialLoginService {
         this.signupTokenService = signupTokenService;
     }
 
-    // @Transactional을 붙이지 않는다. 붙이면 소셜 로그인 제공자의 응답을 기다리는 동안 DB 커넥션을 놓지 않아서,
-    // 제공자가 느려질 때 로그인과 상관없는 API까지 커넥션을 기다리게 된다.
+    // 소셜 제공자의 응답을 기다리는 동안 DB 커넥션을 쥐지 않도록 트랜잭션으로 묶지 않는다.
     public SocialLoginResponse login(SocialLoginRequest request) {
         SocialClient socialClient = socialClients.get(request.provider());
         String providerSubject = socialClient.getProviderSubject(request.token());

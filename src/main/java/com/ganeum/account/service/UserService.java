@@ -37,7 +37,7 @@ public class UserService {
         return UserResponse.from(member);
     }
 
-    // access 토큰은 계정이 지워진 뒤에도 만료될 때까지 인증을 통과한다. 404로 답하면 앱이 다시 로그인시키지 않는다.
+    // 404로 답하면 앱이 다시 로그인시키지 않는다.
     private static ApiException accountGone() {
         return new ApiException(ErrorCode.UNAUTHENTICATED);
     }

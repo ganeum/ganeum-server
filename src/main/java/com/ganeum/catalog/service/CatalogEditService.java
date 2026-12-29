@@ -165,16 +165,14 @@ public class CatalogEditService {
         return getItem(itemId);
     }
 
-    // 카탈로그 수정을 한 번에 하나씩만 처리한다. 동시에 처리하면 새 번호가 겹치고 변경 기록의 바꾸기 전 값이 틀릴 수 있다.
-    // 첫 카테고리는 지워지지 않으므로 이 행을 잠근다. catalog_version은 UPDATE 권한을 회수할 표라서 잠글 수 없다.
-    // 잠그기 전에 다른 조회를 하면 그 시점의 값을 계속 읽게 되므로, 트랜잭션에서 가장 먼저 불러야 한다.
+    // 카탈로그를 한 번에 하나씩만 고치게 한다. 트랜잭션에서 가장 먼저 불러야 최신 값을 읽는다.
     private void lockCatalog() {
         categoryRepository
                 .findFirstByOrderById()
                 .orElseThrow(() -> new ApiException(ErrorCode.DATA_UNAVAILABLE, "카탈로그를 먼저 이관해 주세요."));
     }
 
-    // 품목과 카테고리는 지우지 않고 사용을 중지하므로, 가장 큰 번호 다음은 한 번도 쓰지 않은 번호다.
+    // 지우지 않고 사용만 중지하므로 가장 큰 번호 다음은 쓴 적 없는 번호다.
     private static long nextId(Optional<Long> lastId) {
         return lastId.orElse(0L) + 1;
     }

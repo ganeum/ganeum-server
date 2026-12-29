@@ -74,7 +74,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return validationProblem(exception, violations, headers, status, request);
     }
 
-    // 오류의 field는 자바 변수 이름이 아니라 요청에 쓰는 이름이다: @RequestParam(name = "q") String query → "q"
+    // 자바 변수 이름이 아니라 요청에 쓰는 이름을 돌려준다.
     private static String requestParameterName(MethodParameter methodParameter) {
         RequestParam requestParam = methodParameter.getParameterAnnotation(RequestParam.class);
         if (requestParam != null && !requestParam.name().isEmpty()) {

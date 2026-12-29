@@ -14,7 +14,6 @@ import java.time.Instant;
 import java.util.Date;
 import java.util.function.Consumer;
 
-/** Google과 Apple 대신 ID 토큰을 발급한다. 만료 시각을 따로 정하지 않으면 1시간 뒤에 만료된다. */
 public final class IdTokenIssuer {
 
     private final RSAKey signingKey;

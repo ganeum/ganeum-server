@@ -31,7 +31,7 @@ public class MemberTokenService {
         return issueTokens(accountId, UUID.randomUUID());
     }
 
-    // 이미 쓴 토큰이면 묶음을 폐기한 뒤 예외를 던진다. noRollbackFor를 빼면 그 폐기까지 취소된다.
+    // noRollbackFor를 빼면 묶음을 폐기한 것까지 취소된다.
     @Transactional(noRollbackFor = ApiException.class)
     public MemberTokens refreshTokens(String refreshToken) {
         // 잠그지 않으면 같은 토큰으로 동시에 온 요청이 모두 새 토큰을 받는다.
@@ -51,9 +51,7 @@ public class MemberTokenService {
         return issueTokens(savedToken.getAccountId(), savedToken.getFamilyId());
     }
 
-    // 받은 토큰만 폐기하지 않고 묶음을 폐기한다. 앱이 로그아웃하는 도중에 토큰을 갱신하면
-    // 이미 바뀐 옛 토큰이 오는데, 그 토큰만 폐기하면 새 토큰으로 계속 로그인할 수 있다.
-    // 토큰을 찾을 때는 잠그지 않는다. 잠그면 같은 묶음을 폐기하는 다른 요청과 서로를 기다리다 교착이 날 수 있다.
+    // 받은 토큰만 폐기하면 로그아웃하는 도중에 새로 받은 토큰이 살아남는다.
     @Transactional
     public void revokeTokens(Long accountId, String refreshToken) {
         refreshTokenRepository

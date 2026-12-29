@@ -41,11 +41,10 @@ public class AccessTokenService {
         this.jwtDecoder = NimbusJwtDecoder.withSecretKey(signingKey)
                 .macAlgorithm(MacAlgorithm.HS256)
                 .build();
-        // 기본 설정은 서버마다 시계가 조금씩 다를 때를 대비해 만료된 토큰도 60초 동안 더 받아 준다.
-        // 여기서는 발급한 서버가 직접 확인하므로 0초로 바꿔, 만료되면 바로 거절한다.
+        // 기본값은 만료 뒤 60초까지 받아 준다.
         JwtTimestampValidator expiryValidator = new JwtTimestampValidator(Duration.ZERO);
         expiryValidator.setClock(clock);
-        // 기본 검증기를 바꾸면 종류(typ) 확인도 빠진다. 가입용 토큰도 같은 키로 서명하므로 여기서 걸러야 한다.
+        // 가입용 토큰도 같은 키로 서명하므로 종류(typ)를 확인한다.
         jwtDecoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(expiryValidator, JwtTypeValidator.jwt()));
     }
 
@@ -64,8 +63,7 @@ public class AccessTokenService {
             Jwt verifiedJwt = jwtDecoder.decode(accessToken);
             return Optional.of(new LoginAccount(Long.valueOf(verifiedJwt.getSubject()), AccountRole.MEMBER));
         } catch (JwtException exception) {
-            // 만료됐거나 위조된 토큰은 토큰이 없는 것과 똑같이 다룬다. 예외를 그대로 던지면
-            // 로그인처럼 토큰이 필요 없는 요청도, 틀린 토큰이 붙어 있다는 이유로 401이 된다.
+            // 예외를 던지면 틀린 토큰이 붙은 로그인 요청까지 막힌다.
             return Optional.empty();
         }
     }

@@ -7,7 +7,6 @@ import java.util.Set;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-/** 앱이 Apple 로그인에서 받은 ID 토큰을 확인한다. */
 @Component
 public class AppleClient implements SocialClient {
 

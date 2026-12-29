@@ -77,7 +77,6 @@ public class BookmarkQueryRepository {
                 .fetch(Records.mapping(BookmarkProductDetail::new));
     }
 
-    // cursor가 없으면 IdCursor는 0을 준다. 최신부터 읽으므로 0은 조건 없음이다.
     private static Condition olderThan(Field<Long> bookmarkId, long beforeId) {
         if (beforeId == 0) {
             return DSL.noCondition();

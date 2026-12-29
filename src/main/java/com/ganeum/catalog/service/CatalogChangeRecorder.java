@@ -16,7 +16,6 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
-/** 카탈로그의 변경 기록과 새 버전을 함께 남긴다. 둘 중 하나라도 실패하면 변경도 취소되어야 하므로 같은 트랜잭션에서 부른다. */
 @Service
 @RequiredArgsConstructor
 @Transactional(propagation = Propagation.MANDATORY)
@@ -37,7 +36,7 @@ public class CatalogChangeRecorder {
         record(adminId, targetType, targetId, CatalogChangeAction.CREATE, null, snapshot(created));
     }
 
-    // 값이 그대로면 버전을 올리지 않는다. 올리면 모든 앱이 똑같은 카탈로그를 다시 받는다.
+    // 값이 같을 때 버전을 올리면 모든 앱이 카탈로그를 다시 받는다.
     public void recordUpdate(
             long adminId, CatalogTargetType targetType, long targetId, String beforeValue, Object updated) {
         String afterValue = snapshot(updated);

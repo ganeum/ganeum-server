@@ -27,8 +27,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-// 통합 테스트가 이 클래스를 상속하면 스프링과 MySQL 컨테이너를 한 번만 띄워 함께 쓴다.
-// 하위 클래스에서 @MockitoBean 등으로 스프링 설정을 바꾸면 컨테이너가 하나 더 떠서 테스트가 느려진다.
+// 하위 클래스에서 @MockitoBean 등으로 스프링 설정을 바꾸면 MySQL 컨테이너가 하나 더 뜬다.
 @SpringBootTest(
         properties = {
             "ganeum.jwt-secret=" + IntegrationTestSupport.JWT_SECRET,

@@ -39,6 +39,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 class AdminOnlineGroupApiTest extends IntegrationTestSupport {
 
     static final String GROUPS = "/api/v1/admin/online-groups";
+    static final String LINKED_GROUPS = GROUPS + "/linked";
     static final LocalDate PRICE_DATE = LocalDate.of(2026, 12, 18);
     static final String RAMEN_CODE = "A01110";
     static final long RAMEN = 115L;
@@ -238,6 +239,95 @@ class AdminOnlineGroupApiTest extends IntegrationTestSupport {
     }
 
     @Test
+    @DisplayName("상품에 연결한 묶음만 최근에 연결한 순서로 나오고, cursor로 이어서 읽는다")
+    void listsLinkedGroupsFromLatest() throws Exception {
+        // given: 배치가 저절로 등록한 묶음이 하나 있고, 관리자가 다른 묶음을 신라면(5개입)에 연결했다
+        registerAutomatically();
+        link(groupId("장인 라면"), SHIN_RAMEN_PRODUCT, choicesOf(listingIds("장인 라면")))
+                .andExpect(status().isNoContent());
+
+        // when: 하나만 읽는다
+        ResultActions firstPage = send(get(LINKED_GROUPS).param("limit", "1"));
+
+        // then
+        firstPage
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalCount").value(2))
+                .andExpect(jsonPath("$.data.items.length()").value(1))
+                .andExpect(jsonPath("$.data.items[0].id").value(String.valueOf(groupId("장인 라면"))))
+                .andExpect(jsonPath("$.data.items[0].size").value("120g"))
+                .andExpect(jsonPath("$.data.items[0].itemId").value(RAMEN))
+                .andExpect(jsonPath("$.data.items[0].listingCount").value(6))
+                .andExpect(jsonPath("$.data.items[0].product.id").value(SHIN_RAMEN_PRODUCT))
+                .andExpect(jsonPath("$.data.items[0].product.name").value("신라면(5개입)"));
+
+        // when: 받은 cursor로 다음 페이지를 읽는다
+        ResultActions secondPage = send(get(LINKED_GROUPS).param("cursor", read(firstPage, "$.data.nextCursor")));
+
+        // then
+        secondPage
+                .andExpect(jsonPath("$.data.items.length()").value(1))
+                .andExpect(jsonPath("$.data.items[0].name").value("도전 라면"))
+                .andExpect(jsonPath("$.data.items[0].product.name").value("도전 라면"))
+                .andExpect(jsonPath("$.data.nextCursor").isEmpty());
+    }
+
+    @Test
+    @DisplayName("연결한 묶음을 판매글 묶음의 이름이나 상품의 이름으로 찾고, %와 _는 글자 그대로 찾는다")
+    void searchesLinkedGroupsByName() throws Exception {
+        // given
+        registerAutomatically();
+        link(groupId("장인 라면"), SHIN_RAMEN_PRODUCT, choicesOf(listingIds("장인 라면")))
+                .andExpect(status().isNoContent());
+
+        // when
+        ResultActions byGroupName = send(get(LINKED_GROUPS).param("q", " 장인 "));
+        ResultActions byProductName = send(get(LINKED_GROUPS).param("q", "신라면"));
+        ResultActions byPercent = send(get(LINKED_GROUPS).param("q", "%"));
+        ResultActions byUnderscore = send(get(LINKED_GROUPS).param("q", "_"));
+
+        // then
+        byGroupName
+                .andExpect(jsonPath("$.data.totalCount").value(1))
+                .andExpect(jsonPath("$.data.items[0].name").value("장인 라면"));
+        byProductName
+                .andExpect(jsonPath("$.data.totalCount").value(1))
+                .andExpect(jsonPath("$.data.items[0].name").value("장인 라면"));
+        byPercent.andExpect(jsonPath("$.data.items").isEmpty());
+        byUnderscore.andExpect(jsonPath("$.data.items").isEmpty());
+    }
+
+    @Test
+    @DisplayName("저절로 등록한 묶음을 열어 판매글을 보고 되돌리면, 연결 목록에서 빠지고 확인할 목록으로 간다")
+    void reopensAutomaticallyRegisteredGroup() throws Exception {
+        // given
+        long groupId = registerAutomatically();
+        long productId = linkedProductIds(groupId).getFirst();
+
+        // when: 연결한 묶음을 연다
+        ResultActions detailResponse = send(get(LINKED_GROUPS + "/" + groupId));
+
+        // then
+        detailResponse
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.name").value("도전 라면"))
+                .andExpect(jsonPath("$.data.product.id").value(productId))
+                .andExpect(jsonPath("$.data.listings.length()").value(5))
+                .andExpect(jsonPath("$.data.listings[0].price").value(1200))
+                .andExpect(jsonPath("$.data.listings[1].packCount").value(2));
+
+        // when: 연결을 취소한다
+        send(post(GROUPS + "/" + groupId + "/reopen")).andExpect(status().isNoContent());
+
+        // then
+        send(get(LINKED_GROUPS)).andExpect(jsonPath("$.data.totalCount").value(0));
+        send(get(LINKED_GROUPS + "/" + groupId)).andExpect(status().isNotFound());
+        send(get(GROUPS + "/" + groupId)).andExpect(status().isOk());
+        assertThat(dslContext.fetchSingle(PRODUCT, PRODUCT.ID.eq(productId)).getRetired())
+                .isTrue();
+    }
+
+    @Test
     @DisplayName("등록하지 않기로 하면 목록에서 빠지고, 취소하면 돌아온다")
     void skipsAndReopens() throws Exception {
         // given
@@ -307,7 +397,7 @@ class AdminOnlineGroupApiTest extends IntegrationTestSupport {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "/1"})
+    @ValueSource(strings = {"", "/1", "/linked", "/linked/1"})
     @DisplayName("관리자가 아닌 회원은 403이다")
     void memberIsForbidden(String path) throws Exception {
         // given
@@ -318,6 +408,14 @@ class AdminOnlineGroupApiTest extends IntegrationTestSupport {
 
         // then
         response.andExpect(status().isForbidden());
+    }
+
+    private long registerAutomatically() {
+        for (int packCount = 1; packCount <= 5; packCount++) {
+            saveListing(400 + packCount, "도전 라면 130g %d개".formatted(packCount), 1200 * packCount);
+        }
+        onlineProductService.registerProducts();
+        return groupId("도전 라면");
     }
 
     private void saveListings(long firstPi, int count, String nameFormat) {
@@ -331,8 +429,12 @@ class AdminOnlineGroupApiTest extends IntegrationTestSupport {
     }
 
     private void saveListing(long pi, String name) {
+        saveListing(pi, name, 1200);
+    }
+
+    private void saveListing(long pi, String name, int price) {
         onlinePriceBulkRepository.addPrices(
-                1L, PRICE_DATE, List.of(new ListingPrice(pi, name, 1200, 1200, List.of(RAMEN_CODE))));
+                1L, PRICE_DATE, List.of(new ListingPrice(pi, name, price, price, List.of(RAMEN_CODE))));
     }
 
     private long groupId(String name) {

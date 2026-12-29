@@ -31,6 +31,10 @@ ganeum:
   data-go-kr:
     service-key: ""
     retry-delay: 1s
+  kamis:
+    base-url: https://apis.data.go.kr/B552845/periodRetail
+    timeout: 30s
+    request-interval: 100ms
   chamgagyeok:
     base-url: https://apis.data.go.kr/B551919/ProductPriceInfoService
     timeout: 30s

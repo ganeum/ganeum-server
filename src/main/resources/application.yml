@@ -28,6 +28,8 @@ ganeum:
     # iOS 앱의 번들 ID. 앱의 app.json에 있는 bundleIdentifier와 같아야 한다.
     client-ids: com.ganeum.ios
     timeout: 3s
+  collection:
+    enabled: false
   data-go-kr:
     service-key: ""
     retry-delay: 1s

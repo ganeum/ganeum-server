@@ -3,12 +3,14 @@ package com.ganeum.source.service.chamgagyeok;
 import com.ganeum.source.entity.FetchSource;
 import com.ganeum.source.repository.bulk.ChamgagyeokBulkRepository;
 import com.ganeum.source.repository.bulk.ChamgagyeokBulkRepository.ChamgagyeokProduct;
+import com.ganeum.source.repository.query.SourceFetchQueryRepository.FetchAttempt;
 import com.ganeum.source.service.FetchParams;
 import com.ganeum.source.service.FetchProgress;
 import com.ganeum.source.service.SourceCollector;
 import com.ganeum.source.service.SourceException;
 import com.ganeum.source.service.api.SourceRecord;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -23,6 +25,11 @@ class ChamgagyeokProductCollector implements SourceCollector {
     @Override
     public FetchSource source() {
         return FetchSource.CHAMGAGYEOK_GOOD;
+    }
+
+    @Override
+    public List<FetchParams> findDue(LocalDate today, List<FetchAttempt> attempts) {
+        return List.of(FetchParams.none());
     }
 
     @Override

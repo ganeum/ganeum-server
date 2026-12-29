@@ -41,6 +41,10 @@ class KosisClient {
         this.jsonMapper = jsonMapper;
     }
 
+    String tableId() {
+        return tableId;
+    }
+
     List<SourceRecord> getIndexes(YearMonth from, YearMonth to) {
         JsonNode response = parse(openApiClient.get(
                 "/Param/statisticsParameterData.do",

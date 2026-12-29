@@ -6,6 +6,8 @@ import com.ganeum.source.entity.FetchSource;
 import com.ganeum.source.entity.SourceFetch;
 import com.ganeum.source.repository.command.SourceFetchRepository;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -16,15 +18,20 @@ import tools.jackson.databind.json.JsonMapper;
 @RequiredArgsConstructor
 public class SourceFetchService {
 
+    // 가장 오래 걸리는 수집이 약 10분이다.
+    private static final Duration MAX_RUNNING_TIME = Duration.ofHours(1);
+
     private final SourceFetchRepository sourceFetchRepository;
     private final JsonMapper jsonMapper;
     private final Clock clock;
 
     @Transactional
     public long start(FetchSource source, FetchParams params) {
+        Instant now = clock.instant();
+        sourceFetchRepository.failRunning(source, now.minus(MAX_RUNNING_TIME), "수집하는 도중에 서버가 꺼졌어요", now);
         try {
             return sourceFetchRepository
-                    .saveAndFlush(SourceFetch.start(source, jsonMapper.writeValueAsString(params), clock.instant()))
+                    .saveAndFlush(SourceFetch.start(source, jsonMapper.writeValueAsString(params), now))
                     .getId();
         } catch (DataIntegrityViolationException exception) {
             throw new ApiException(ErrorCode.CONFLICT, "같은 출처를 이미 수집하고 있어요.");

@@ -31,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class CatalogEditService {
 
+    private final CatalogLock catalogLock;
     private final CategoryRepository categoryRepository;
     private final ItemRepository itemRepository;
     private final ItemAliasRepository itemAliasRepository;
@@ -45,7 +46,7 @@ public class CatalogEditService {
 
     @Transactional
     public AdminCategoryResponse addCategory(long adminId, CategoryCreateRequest request) {
-        lockCatalog();
+        catalogLock.acquire();
         long categoryId = nextId(categoryRepository.findFirstByOrderByIdDesc().map(Category::getId));
         Category category = categoryRepository.save(
                 Category.create(categoryId, request.name(), request.order(), request.judgeSource()));
@@ -55,7 +56,7 @@ public class CatalogEditService {
 
     @Transactional
     public AdminCategoryResponse updateCategory(long adminId, long categoryId, CategoryUpdateRequest request) {
-        lockCatalog();
+        catalogLock.acquire();
         Category category = categoryRepository.findById(categoryId).orElseThrow(CatalogEditService::notFound);
         String beforeValue = catalogChangeRecorder.snapshot(category);
         Optional.ofNullable(request.name()).ifPresent(category::rename);
@@ -67,7 +68,7 @@ public class CatalogEditService {
 
     @Transactional
     public AdminItemResponse addItem(long adminId, ItemCreateRequest request) {
-        lockCatalog();
+        catalogLock.acquire();
         categoryRepository
                 .findById(request.categoryId())
                 .filter(category -> !category.isRetired())
@@ -93,7 +94,7 @@ public class CatalogEditService {
 
     @Transactional
     public AdminItemResponse updateItem(long adminId, long itemId, ItemUpdateRequest request) {
-        lockCatalog();
+        catalogLock.acquire();
         Item item = itemRepository.findById(itemId).orElseThrow(CatalogEditService::notFound);
         String beforeValue = catalogChangeRecorder.snapshot(item);
         Optional.ofNullable(request.name()).ifPresent(item::rename);
@@ -107,7 +108,7 @@ public class CatalogEditService {
 
     @Transactional
     public AdminItemResponse addAlias(long adminId, long itemId, ItemAliasRequest request) {
-        lockCatalog();
+        catalogLock.acquire();
         requireItem(itemId);
         if (itemAliasRepository.existsByItemIdAndAlias(itemId, request.alias())) {
             throw new ApiException(ErrorCode.CONFLICT, "이 품목에 이미 있는 별칭이에요.");
@@ -119,7 +120,7 @@ public class CatalogEditService {
 
     @Transactional
     public void deleteAlias(long adminId, long itemId, long aliasId) {
-        lockCatalog();
+        catalogLock.acquire();
         ItemAlias alias =
                 itemAliasRepository.findByIdAndItemId(aliasId, itemId).orElseThrow(CatalogEditService::notFound);
         itemAliasRepository.delete(alias);
@@ -128,7 +129,7 @@ public class CatalogEditService {
 
     @Transactional
     public AdminItemResponse addSourceCode(long adminId, long itemId, ItemSourceCodeCreateRequest request) {
-        lockCatalog();
+        catalogLock.acquire();
         requireItem(itemId);
         if (itemSourceCodeRepository
                 .findByItemIdAndSourceAndCode(itemId, request.source(), request.code())
@@ -144,7 +145,7 @@ public class CatalogEditService {
     @Transactional
     public AdminItemResponse updateSourceCode(
             long adminId, long itemId, long sourceCodeId, ItemSourceCodeUpdateRequest request) {
-        lockCatalog();
+        catalogLock.acquire();
         ItemSourceCode sourceCode = itemSourceCodeRepository
                 .findByIdAndItemId(sourceCodeId, itemId)
                 .orElseThrow(CatalogEditService::notFound);
@@ -163,13 +164,6 @@ public class CatalogEditService {
         catalogChangeRecorder.recordUpdate(
                 adminId, CatalogTargetType.ITEM_SOURCE_CODE, sourceCodeId, beforeValue, sourceCode);
         return getItem(itemId);
-    }
-
-    // 카탈로그를 한 번에 하나씩만 고치게 한다. 트랜잭션에서 가장 먼저 불러야 최신 값을 읽는다.
-    private void lockCatalog() {
-        categoryRepository
-                .findFirstByOrderById()
-                .orElseThrow(() -> new ApiException(ErrorCode.DATA_UNAVAILABLE, "카탈로그를 먼저 이관해 주세요."));
     }
 
     // 지우지 않고 사용만 중지하므로 가장 큰 번호 다음은 쓴 적 없는 번호다.

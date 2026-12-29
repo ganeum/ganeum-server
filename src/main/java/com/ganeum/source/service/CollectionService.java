@@ -81,6 +81,11 @@ public class CollectionService {
         }
     }
 
+    public long collectInBackground(FetchSource source, FetchParams params) {
+        return collectInBackground(
+                source, params, progress -> collectors.get(source).collect(params, progress));
+    }
+
     public long collectInBackground(FetchSource source, FetchParams params, Consumer<FetchProgress> collecting) {
         FetchProgress progress = new FetchProgress(sourceFetchService.start(source, params));
         applicationTaskExecutor.execute(() -> run(source, progress, collecting));

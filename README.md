@@ -34,7 +34,7 @@
 | --- | --- |
 | 언어와 프레임워크 | Java 25, Spring Boot 4.2, Spring Security, Spring Modulith |
 | 데이터베이스 | MySQL 8.4, Flyway |
-| 데이터 접근 | Spring Data JPA(저장과 수정), jOOQ(조회) |
+| 데이터 접근 | Spring Data JPA(저장과 수정), jOOQ(조회와 대량 적재) |
 | 검색 | Apache Lucene |
 | LLM 연동 | Spring AI |
 | 테스트 | JUnit, Testcontainers, ArchUnit |

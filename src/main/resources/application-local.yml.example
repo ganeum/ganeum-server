@@ -2,3 +2,6 @@ ganeum:
   jwt-secret: ganeum-local-jwt-secret-not-for-production
   kakao:
     app-id: 1711141
+  # 공공데이터포털의 「디코딩」 키를 넣는다.
+  data-go-kr:
+    service-key: ""

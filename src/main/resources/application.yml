@@ -35,6 +35,15 @@ ganeum:
     base-url: https://apis.data.go.kr/B552845/periodRetail
     timeout: 30s
     request-interval: 100ms
+  online:
+    base-url: https://apis.data.go.kr/1240000/bpp_openapi
+    timeout: 60s
+    request-interval: 50ms
+  raw-file-store:
+    type: local
+    directory: ${java.io.tmpdir}/ganeum-raw
+    bucket: ""
+    region: ap-northeast-2
   kosis:
     base-url: https://kosis.kr/openapi
     timeout: 60s

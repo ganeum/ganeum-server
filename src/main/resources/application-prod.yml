@@ -7,6 +7,9 @@ ganeum:
     client-ids: ${GOOGLE_CLIENT_IDS:}
   data-go-kr:
     service-key: ${DATA_GO_KR_SERVICE_KEY:}
+  raw-file-store:
+    type: s3
+    bucket: ${RAW_FILE_BUCKET:}
   kosis:
     api-key: ${KOSIS_API_KEY:}
   admin:

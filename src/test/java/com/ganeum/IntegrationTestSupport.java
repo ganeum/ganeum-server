@@ -5,6 +5,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.ganeum.global.jooq.DefaultSchema;
 import com.jayway.jsonpath.JsonPath;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -26,6 +30,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.util.FileSystemUtils;
 
 // 하위 클래스에서 @MockitoBean 등으로 스프링 설정을 바꾸면 MySQL 컨테이너가 하나 더 뜬다.
 @SpringBootTest(
@@ -37,7 +42,8 @@ import org.springframework.test.web.servlet.ResultActions;
             "ganeum.data-go-kr.service-key=" + IntegrationTestSupport.DATA_GO_KR_SERVICE_KEY,
             "ganeum.data-go-kr.retry-delay=0ms",
             "ganeum.chamgagyeok.request-interval=0ms",
-            "ganeum.kamis.request-interval=0ms"
+            "ganeum.kamis.request-interval=0ms",
+            "ganeum.online.request-interval=0ms"
         })
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
@@ -52,6 +58,8 @@ public abstract class IntegrationTestSupport {
     protected static final IdTokenIssuer ID_TOKENS = new IdTokenIssuer();
     protected static final SocialApiStub SOCIAL_API = new SocialApiStub();
     protected static final SourceApiStub SOURCE_API = new SourceApiStub();
+
+    protected static final Path RAW_FILE_DIRECTORY = createRawFileDirectory();
 
     @Autowired
     protected MockMvc mockMvc;
@@ -71,12 +79,27 @@ public abstract class IntegrationTestSupport {
         registry.add("ganeum.chamgagyeok.base-url", SOURCE_API::baseUrl);
         registry.add("ganeum.kamis.base-url", () -> SOURCE_API.baseUrl() + "/kamis");
         registry.add("ganeum.kosis.base-url", () -> SOURCE_API.baseUrl() + "/kosis");
+        registry.add("ganeum.online.base-url", () -> SOURCE_API.baseUrl() + "/online");
+        registry.add("ganeum.raw-file-store.directory", RAW_FILE_DIRECTORY::toString);
     }
 
     @BeforeEach
     void resetExternalApis() {
         SOCIAL_API.reset();
         SOURCE_API.reset();
+    }
+
+    @BeforeEach
+    protected void cleanRawFiles() throws IOException {
+        FileSystemUtils.deleteRecursively(RAW_FILE_DIRECTORY);
+    }
+
+    private static Path createRawFileDirectory() {
+        try {
+            return Files.createTempDirectory("ganeum-raw-");
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
     }
 
     @BeforeEach

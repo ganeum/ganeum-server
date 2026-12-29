@@ -38,6 +38,7 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
 	implementation 'org.flywaydb:flyway-mysql'
 	implementation 'org.springframework.modulith:spring-modulith-starter-core'
+	implementation 'org.apache.commons:commons-csv:1.14.1'
 	implementation 'org.apache.lucene:lucene-core:10.6.1'
 	implementation 'org.apache.lucene:lucene-analysis-common:10.6.1'
 	compileOnly 'org.projectlombok:lombok'

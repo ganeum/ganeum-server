@@ -1,6 +1,10 @@
 spring:
   application:
     name: ganeum-server
+  servlet:
+    multipart:
+      # 켜면 로그인하지 않은 요청이 보낸 큰 파일도 임시 폴더에 받는다.
+      enabled: false
   autoconfigure:
     # 아이디와 비밀번호로 로그인하지 않아서 Boot가 만드는 임시 사용자(generated password)를 끈다.
     exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration

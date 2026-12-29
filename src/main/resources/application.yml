@@ -35,6 +35,12 @@ ganeum:
     base-url: https://apis.data.go.kr/B552845/periodRetail
     timeout: 30s
     request-interval: 100ms
+  kosis:
+    base-url: https://kosis.kr/openapi
+    timeout: 60s
+    # 기준 연도가 바뀌면 통계표가 새로 생기고 품목 코드도 달라진다.
+    table-id: DT_1M25112
+    api-key: ""
   chamgagyeok:
     base-url: https://apis.data.go.kr/B551919/ProductPriceInfoService
     timeout: 30s

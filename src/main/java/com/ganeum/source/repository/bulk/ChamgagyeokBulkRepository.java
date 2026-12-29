@@ -12,7 +12,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.jooq.DSLContext;
@@ -94,15 +93,8 @@ public class ChamgagyeokBulkRepository {
         record.setPlusOne(price.plusOne());
         record.setDiscountStart(price.discountStart());
         record.setDiscountEnd(price.discountEnd());
-        record.setInputAt(toUtc(price.inputAt()));
+        record.setInputAt(UtcDateTimes.of(price.inputAt()));
         return record;
-    }
-
-    private static LocalDateTime toUtc(Instant instant) {
-        if (instant == null) {
-            return null;
-        }
-        return LocalDateTime.ofInstant(instant, ZoneOffset.UTC);
     }
 
     public record ChamgagyeokProduct(

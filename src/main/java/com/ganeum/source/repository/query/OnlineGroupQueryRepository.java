@@ -9,12 +9,16 @@ import static com.ganeum.global.jooq.Tables.ONLINE_LISTING_ITEM;
 import static com.ganeum.global.jooq.Tables.ONLINE_PRICE;
 import static com.ganeum.global.jooq.Tables.PRODUCT;
 import static org.jooq.impl.DSL.field;
+import static org.jooq.impl.DSL.noCondition;
 import static org.jooq.impl.DSL.select;
 
 import com.ganeum.catalog.AmountUnit;
+import com.ganeum.source.dto.OnlineGroupResponse.Listing;
+import com.ganeum.source.dto.OnlineGroupResponse.Product;
 import com.ganeum.source.online.GroupedListing;
 import com.ganeum.source.online.ItemCandidate;
 import com.ganeum.source.online.ListingName;
+import com.ganeum.source.online.WaitingReason;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
@@ -22,9 +26,15 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
+import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jooq.Field;
+import org.jooq.Record7;
+import org.jooq.Records;
+import org.jooq.SelectJoinStep;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -158,6 +168,108 @@ public class OnlineGroupQueryRepository {
                         product.value4().divide(BigDecimal.valueOf(product.value6()), 2, RoundingMode.HALF_UP),
                         AmountUnit.valueOf(product.value5())));
     }
+
+    public List<WaitingGroup> findWaitingPage(ListingCountCursor after, int limit) {
+        return selectWaitingGroups()
+                .where(isWorthChecking(), isAfter(after))
+                .orderBy(ONLINE_GROUP.LISTING_COUNT.desc(), ONLINE_GROUP.ID)
+                .limit(limit)
+                .fetch(Records.mapping(WaitingGroup::new));
+    }
+
+    public int countWaiting() {
+        return dslContext.fetchCount(ONLINE_GROUP, isWorthChecking());
+    }
+
+    public Optional<WaitingGroup> findWaiting(long groupId) {
+        return selectWaitingGroups()
+                .where(ONLINE_GROUP.ID.eq(groupId), ONLINE_GROUP.STATUS.eq(WAITING))
+                .fetchOptional(Records.mapping(WaitingGroup::new));
+    }
+
+    public Optional<String> findStatus(long groupId) {
+        return dslContext
+                .select(ONLINE_GROUP.STATUS)
+                .from(ONLINE_GROUP)
+                .where(ONLINE_GROUP.ID.eq(groupId))
+                .fetchOptional(ONLINE_GROUP.STATUS);
+    }
+
+    public List<Listing> findListingsWithPrice(long groupId) {
+        return dslContext
+                .select(
+                        ONLINE_LISTING.ID.cast(String.class),
+                        ONLINE_LISTING.NAME,
+                        ONLINE_LISTING.PARSED_PACK,
+                        latestPrice(),
+                        field(ONLINE_LISTING.EXCLUDED_REASON.isNull()))
+                .from(ONLINE_LISTING)
+                .where(ONLINE_LISTING.GROUP_ID.eq(groupId))
+                .orderBy(ONLINE_LISTING.ID)
+                .fetch(Records.mapping(Listing::new));
+    }
+
+    public Set<Long> findListingIds(long groupId) {
+        return dslContext
+                .select(ONLINE_LISTING.ID)
+                .from(ONLINE_LISTING)
+                .where(ONLINE_LISTING.GROUP_ID.eq(groupId))
+                .fetchSet(ONLINE_LISTING.ID);
+    }
+
+    public List<Product> findActiveProducts(long itemId) {
+        return dslContext
+                .select(PRODUCT.ID, PRODUCT.NAME)
+                .from(PRODUCT)
+                .where(PRODUCT.ITEM_ID.eq(itemId), PRODUCT.RETIRED.isFalse())
+                .orderBy(PRODUCT.NAME)
+                .fetch(Records.mapping(Product::new));
+    }
+
+    private SelectJoinStep<Record7<Long, Long, String, BigDecimal, String, Integer, String>> selectWaitingGroups() {
+        return dslContext
+                .select(
+                        ONLINE_GROUP.ID,
+                        ONLINE_GROUP.ITEM_ID,
+                        ONLINE_GROUP.NAME,
+                        ONLINE_GROUP.AMOUNT,
+                        ONLINE_GROUP.UNIT,
+                        ONLINE_GROUP.LISTING_COUNT,
+                        ONLINE_GROUP.WAITING_REASON)
+                .from(ONLINE_GROUP);
+    }
+
+    // 관리자가 되돌린 묶음은 판매글을 빼서 5개보다 적어졌어도 다시 보여 준다.
+    private static Condition isWorthChecking() {
+        return ONLINE_GROUP
+                .STATUS
+                .eq(WAITING)
+                .and(ONLINE_GROUP
+                        .LISTING_COUNT
+                        .ge(WaitingReason.MIN_LISTINGS)
+                        .or(ONLINE_GROUP.WAITING_REASON.eq(WaitingReason.REOPENED.name())));
+    }
+
+    private static Condition isAfter(ListingCountCursor cursor) {
+        if (cursor == null) {
+            return noCondition();
+        }
+        return ONLINE_GROUP
+                .LISTING_COUNT
+                .lt(cursor.listingCount())
+                .or(ONLINE_GROUP.LISTING_COUNT.eq(cursor.listingCount()).and(ONLINE_GROUP.ID.gt(cursor.groupId())));
+    }
+
+    public record WaitingGroup(
+            long id, long itemId, String name, BigDecimal amount, String unit, int listingCount, String waitingReason) {
+
+        public String size() {
+            return AmountUnit.valueOf(unit).label(amount);
+        }
+    }
+
+    /** 판매글 수가 같은 묶음이 많아서 번호까지 봐야 빠지거나 겹치지 않는다. */
+    public record ListingCountCursor(int listingCount, long groupId) {}
 
     public record UnreadListing(long id, String name, List<String> itemCodes) {}
 

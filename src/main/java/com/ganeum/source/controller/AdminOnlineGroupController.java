@@ -1,5 +1,7 @@
 package com.ganeum.source.controller;
 
+import com.ganeum.source.dto.LinkedOnlineGroupListResponse;
+import com.ganeum.source.dto.LinkedOnlineGroupResponse;
 import com.ganeum.source.dto.OnlineGroupLinkRequest;
 import com.ganeum.source.dto.OnlineGroupListResponse;
 import com.ganeum.source.dto.OnlineGroupResponse;
@@ -7,6 +9,7 @@ import com.ganeum.source.service.online.OnlineGroupAdminService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -35,6 +38,19 @@ public class AdminOnlineGroupController {
     @GetMapping("/{groupId}")
     public OnlineGroupResponse getGroup(@PathVariable long groupId) {
         return onlineGroupAdminService.getGroup(groupId);
+    }
+
+    @GetMapping("/linked")
+    public LinkedOnlineGroupListResponse getLinkedGroups(
+            @RequestParam(name = "q", defaultValue = "") @Size(max = 50) String query,
+            @RequestParam(required = false) String cursor,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int limit) {
+        return onlineGroupAdminService.getLinkedGroups(query, cursor, limit);
+    }
+
+    @GetMapping("/linked/{groupId}")
+    public LinkedOnlineGroupResponse getLinkedGroup(@PathVariable long groupId) {
+        return onlineGroupAdminService.getLinkedGroup(groupId);
     }
 
     @PostMapping("/{groupId}/link")

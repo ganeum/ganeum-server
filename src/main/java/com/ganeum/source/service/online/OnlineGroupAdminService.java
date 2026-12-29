@@ -7,6 +7,9 @@ import com.ganeum.catalog.ProductRegistry;
 import com.ganeum.catalog.ProductSource;
 import com.ganeum.global.error.ApiException;
 import com.ganeum.global.error.ErrorCode;
+import com.ganeum.global.pagination.IdCursor;
+import com.ganeum.source.dto.LinkedOnlineGroupListResponse;
+import com.ganeum.source.dto.LinkedOnlineGroupResponse;
 import com.ganeum.source.dto.OnlineGroupLinkRequest;
 import com.ganeum.source.dto.OnlineGroupLinkRequest.LinkedListing;
 import com.ganeum.source.dto.OnlineGroupListResponse;
@@ -16,6 +19,8 @@ import com.ganeum.source.dto.OnlineGroupResponse.Product;
 import com.ganeum.source.online.WaitingReason;
 import com.ganeum.source.repository.bulk.OnlineGroupBulkRepository;
 import com.ganeum.source.repository.bulk.OnlineGroupBulkRepository.ListingChoice;
+import com.ganeum.source.repository.query.LinkedOnlineGroupQueryRepository;
+import com.ganeum.source.repository.query.LinkedOnlineGroupQueryRepository.LinkedGroup;
 import com.ganeum.source.repository.query.OnlineGroupQueryRepository;
 import com.ganeum.source.repository.query.OnlineGroupQueryRepository.ListingCountCursor;
 import com.ganeum.source.repository.query.OnlineGroupQueryRepository.WaitingGroup;
@@ -38,6 +43,7 @@ public class OnlineGroupAdminService {
     private static final int SINGLE_PACK = 1;
 
     private final OnlineGroupQueryRepository onlineGroupQueryRepository;
+    private final LinkedOnlineGroupQueryRepository linkedOnlineGroupQueryRepository;
     private final OnlineGroupBulkRepository onlineGroupBulkRepository;
     private final ProductRegistry productRegistry;
 
@@ -71,6 +77,31 @@ public class OnlineGroupAdminService {
                 describe(group.waitingReason()),
                 onlineGroupQueryRepository.findListingsWithPrice(groupId),
                 onlineGroupQueryRepository.findActiveProducts(group.itemId()));
+    }
+
+    public LinkedOnlineGroupListResponse getLinkedGroups(String query, String cursor, int limit) {
+        List<LinkedGroup> fetchedGroups =
+                linkedOnlineGroupQueryRepository.findPage(query, IdCursor.decode(cursor), limit + 1);
+        int totalCount = linkedOnlineGroupQueryRepository.count(query);
+        if (fetchedGroups.size() <= limit) {
+            return new LinkedOnlineGroupListResponse(toLinkedItems(fetchedGroups), null, totalCount);
+        }
+        List<LinkedGroup> pageGroups = fetchedGroups.subList(0, limit);
+        return new LinkedOnlineGroupListResponse(
+                toLinkedItems(pageGroups), IdCursor.encode(pageGroups.getLast().linkId()), totalCount);
+    }
+
+    public LinkedOnlineGroupResponse getLinkedGroup(long groupId) {
+        LinkedGroup group =
+                linkedOnlineGroupQueryRepository.find(groupId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+        return new LinkedOnlineGroupResponse(
+                String.valueOf(group.id()),
+                group.name(),
+                group.size(),
+                group.itemId(),
+                group.listingCount(),
+                new Product(group.productId(), group.productName()),
+                onlineGroupQueryRepository.findListingsWithPrice(groupId));
     }
 
     public void link(long groupId, OnlineGroupLinkRequest request) {
@@ -156,6 +187,18 @@ public class OnlineGroupAdminService {
                         group.itemId(),
                         group.listingCount(),
                         null))
+                .toList();
+    }
+
+    private static List<LinkedOnlineGroupListResponse.Group> toLinkedItems(List<LinkedGroup> groups) {
+        return groups.stream()
+                .map(group -> new LinkedOnlineGroupListResponse.Group(
+                        String.valueOf(group.id()),
+                        group.name(),
+                        group.size(),
+                        group.itemId(),
+                        group.listingCount(),
+                        new Product(group.productId(), group.productName())))
                 .toList();
     }
 

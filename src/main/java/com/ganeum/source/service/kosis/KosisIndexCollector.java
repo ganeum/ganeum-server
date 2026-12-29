@@ -4,6 +4,7 @@ import com.ganeum.source.entity.FetchSource;
 import com.ganeum.source.repository.bulk.KosisIndexBulkRepository;
 import com.ganeum.source.repository.bulk.KosisIndexBulkRepository.KosisIndex;
 import com.ganeum.source.repository.query.KosisIndexQueryRepository;
+import com.ganeum.source.repository.query.SourceFetchQueryRepository.FetchAttempt;
 import com.ganeum.source.service.FetchParams;
 import com.ganeum.source.service.FetchProgress;
 import com.ganeum.source.service.SourceCollector;
@@ -23,6 +24,7 @@ import org.springframework.stereotype.Component;
 class KosisIndexCollector implements SourceCollector {
 
     private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("yyyyMM");
+    private static final int REQUESTED_MONTHS = 24;
 
     private final KosisClient kosisClient;
     private final KosisIndexBulkRepository kosisIndexBulkRepository;
@@ -31,6 +33,22 @@ class KosisIndexCollector implements SourceCollector {
     @Override
     public FetchSource source() {
         return FetchSource.KOSIS_INDEX;
+    }
+
+    // 지난달 지수가 나오는 날이 정해져 있지 않아서 들어올 때까지 날마다 물어본다.
+    @Override
+    public List<FetchParams> findDue(LocalDate today, List<FetchAttempt> attempts) {
+        YearMonth expectedMonth = YearMonth.from(today).minusMonths(1);
+        YearMonth latestMonth = kosisIndexQueryRepository
+                .findLatestMonth(kosisClient.tableId())
+                .map(YearMonth::from)
+                .orElse(YearMonth.of(1, 1));
+        if (!latestMonth.isBefore(expectedMonth)) {
+            return List.of();
+        }
+        // 한 번에 4만 건까지 받을 수 있어서 늘 2년치를 받아 빠진 달까지 채운다.
+        return List.of(FetchParams.ofDates(
+                expectedMonth.minusMonths(REQUESTED_MONTHS - 1).atDay(1), expectedMonth.atDay(1)));
     }
 
     @Override
@@ -42,12 +60,12 @@ class KosisIndexCollector implements SourceCollector {
         kosisIndexBulkRepository.addIndexes(progress.getFetchId(), indexes);
         progress.addReceived(indexes.size());
         progress.setSavedCount(kosisIndexBulkRepository.countIndexes(progress.getFetchId()));
-        warnChangedCodes(indexes.getFirst().tableId());
+        warnChangedCodes();
     }
 
     // 통계표가 바뀌면 같은 코드가 다른 품목을 뜻할 수 있어서 이름도 비교한다.
-    private void warnChangedCodes(String tableId) {
-        List<String> changedCodes = kosisIndexQueryRepository.findCodesWithoutSameName(tableId);
+    private void warnChangedCodes() {
+        List<String> changedCodes = kosisIndexQueryRepository.findCodesWithoutSameName(kosisClient.tableId());
         if (!changedCodes.isEmpty()) {
             log.error("KOSIS 품목 코드가 가리키는 품목이 카탈로그와 다르다. 관리자 화면에서 코드를 고쳐야 한다: {}", changedCodes);
         }

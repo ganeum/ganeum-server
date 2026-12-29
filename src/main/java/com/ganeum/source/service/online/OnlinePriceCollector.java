@@ -3,6 +3,7 @@ package com.ganeum.source.service.online;
 import com.ganeum.source.entity.FetchSource;
 import com.ganeum.source.repository.bulk.OnlinePriceBulkRepository;
 import com.ganeum.source.repository.bulk.OnlinePriceBulkRepository.ListingPrice;
+import com.ganeum.source.repository.query.SourceFetchQueryRepository.FetchAttempt;
 import com.ganeum.source.service.FetchParams;
 import com.ganeum.source.service.FetchProgress;
 import com.ganeum.source.service.SourceCollector;
@@ -13,7 +14,9 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -22,6 +25,10 @@ import org.springframework.stereotype.Component;
 class OnlinePriceCollector implements SourceCollector {
 
     private static final int BATCH_SIZE = 2000;
+    private static final int PUBLISH_DELAY_DAYS = 11;
+    private static final int FIRST_COLLECT_DAYS = 7;
+    // 하루치에 약 470번을 부르고 하루 호출 한도는 1만 번이다.
+    private static final int MAX_DAYS_PER_RUN = 3;
 
     private final OnlineClient onlineClient;
     private final OnlineRawFileArchive onlineRawFileArchive;
@@ -30,6 +37,21 @@ class OnlinePriceCollector implements SourceCollector {
     @Override
     public FetchSource source() {
         return FetchSource.ONLINE_PRICE;
+    }
+
+    @Override
+    public List<FetchParams> findDue(LocalDate today, List<FetchAttempt> attempts) {
+        LocalDate latestPublished = today.minusDays(PUBLISH_DELAY_DAYS);
+        LocalDate firstMissing = attempts.stream()
+                .filter(attempt -> attempt.succeeded() && attempt.received())
+                .map(FetchAttempt::lastDate)
+                .max(Comparator.naturalOrder())
+                .map(lastDate -> lastDate.plusDays(1))
+                .orElse(latestPublished.minusDays(FIRST_COLLECT_DAYS - 1));
+        return Stream.iterate(firstMissing, date -> !date.isAfter(latestPublished), date -> date.plusDays(1))
+                .limit(MAX_DAYS_PER_RUN)
+                .map(priceDate -> FetchParams.ofDates(priceDate, priceDate))
+                .toList();
     }
 
     @Override

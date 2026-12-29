@@ -5,6 +5,8 @@ ganeum:
     app-id: ${KAKAO_APP_ID}
   google:
     client-ids: ${GOOGLE_CLIENT_IDS:}
+  collection:
+    enabled: ${COLLECTION_ENABLED:false}
   data-go-kr:
     service-key: ${DATA_GO_KR_SERVICE_KEY:}
   raw-file-store:

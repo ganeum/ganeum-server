@@ -7,5 +7,7 @@ ganeum:
     client-ids: ${GOOGLE_CLIENT_IDS:}
   data-go-kr:
     service-key: ${DATA_GO_KR_SERVICE_KEY:}
+  kosis:
+    api-key: ${KOSIS_API_KEY:}
   admin:
     account-ids: ${ADMIN_ACCOUNT_IDS:}

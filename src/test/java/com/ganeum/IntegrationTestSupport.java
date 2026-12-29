@@ -70,6 +70,7 @@ public abstract class IntegrationTestSupport {
     static void useSourceApiStub(DynamicPropertyRegistry registry) {
         registry.add("ganeum.chamgagyeok.base-url", SOURCE_API::baseUrl);
         registry.add("ganeum.kamis.base-url", () -> SOURCE_API.baseUrl() + "/kamis");
+        registry.add("ganeum.kosis.base-url", () -> SOURCE_API.baseUrl() + "/kosis");
     }
 
     @BeforeEach

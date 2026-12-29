@@ -6,8 +6,6 @@ import com.ganeum.global.jooq.tables.records.KamisPriceRecord;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.jooq.DSLContext;
@@ -54,15 +52,8 @@ public class KamisPriceBulkRepository {
         record.setUnit(price.unit());
         record.setPrice(price.price());
         record.setConvertedPrice(price.convertedPrice());
-        record.setRegisteredAt(toUtc(price.registeredAt()));
+        record.setRegisteredAt(UtcDateTimes.of(price.registeredAt()));
         return record;
-    }
-
-    private static LocalDateTime toUtc(Instant instant) {
-        if (instant == null) {
-            return null;
-        }
-        return LocalDateTime.ofInstant(instant, ZoneOffset.UTC);
     }
 
     public record KamisPrice(

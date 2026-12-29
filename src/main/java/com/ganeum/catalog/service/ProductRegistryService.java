@@ -49,15 +49,30 @@ class ProductRegistryService implements ProductRegistry {
         private boolean changed;
 
         @Override
-        public long addOnlineProduct(String sourceKey, ProductDetails details) {
-            return add(ProductOrigin.ONLINE, sourceKey, details);
+        public long saveOnlineProduct(String sourceKey, ProductDetails details) {
+            return save(ProductOrigin.ONLINE, sourceKey, details).id();
+        }
+
+        @Override
+        public void retireUnlinkedOnlineProduct(String sourceKey) {
+            productRepository
+                    .findBySourceKey(sourceKey)
+                    .filter(product -> !productSourceCodeRepository.existsByProductId(product.getId()))
+                    .ifPresent(product -> {
+                        product.retire();
+                        changed = true;
+                    });
         }
 
         @Override
         public SavedProduct saveCatalogProduct(String sourceKey, ProductDetails details) {
+            return save(ProductOrigin.CATALOG, sourceKey, details);
+        }
+
+        private SavedProduct save(ProductOrigin origin, String sourceKey, ProductDetails details) {
             Optional<Product> existing = productRepository.findBySourceKey(sourceKey);
             if (existing.isEmpty()) {
-                return new SavedProduct(add(ProductOrigin.CATALOG, sourceKey, details), true);
+                return new SavedProduct(add(origin, sourceKey, details), true);
             }
             boolean updated = existing.get().update(details);
             if (updated) {
@@ -109,6 +124,15 @@ class ProductRegistryService implements ProductRegistry {
             }
             productSourceCodeRepository.save(ProductSourceCode.create(productId, source, code, grade));
             changed = true;
+        }
+
+        @Override
+        public void unlink(ProductSource source, String code) {
+            List<ProductSourceCode> links = productSourceCodeRepository.findBySourceAndCode(source, code);
+            if (!links.isEmpty()) {
+                productSourceCodeRepository.deleteAll(links);
+                changed = true;
+            }
         }
     }
 }

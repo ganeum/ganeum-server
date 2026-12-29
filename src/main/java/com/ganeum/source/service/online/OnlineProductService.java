@@ -53,6 +53,10 @@ public class OnlineProductService {
         }
     }
 
+    static String sourceKeyOf(long groupId) {
+        return SOURCE_KEY_PREFIX + groupId;
+    }
+
     public void registerProducts() {
         Map<String, List<ItemCandidate>> candidatesByCode = onlineGroupQueryRepository.findCandidatesByOnlineCode();
         readNewListings(candidatesByCode);
@@ -142,7 +146,7 @@ public class OnlineProductService {
                         .add(group.id());
                 return;
             }
-            link(editor.addOnlineProduct(SOURCE_KEY_PREFIX + group.id(), toDetails(group)), group);
+            link(editor.saveOnlineProduct(sourceKeyOf(group.id()), toDetails(group)), group);
             linkedGroupIds.add(group.id());
         }
 

@@ -182,7 +182,7 @@ class ChamgagyeokPriceCollectTest extends IntegrationTestSupport {
 
     private SourceFetch collect() {
         long fetchId =
-                collectionService.collect(FetchSource.CHAMGAGYEOK_PRICE, new FetchParams(SURVEY_DATE, SURVEY_DATE));
+                collectionService.collect(FetchSource.CHAMGAGYEOK_PRICE, FetchParams.ofDates(SURVEY_DATE, SURVEY_DATE));
         return sourceFetchRepository.findById(fetchId).orElseThrow();
     }
 

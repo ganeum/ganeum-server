@@ -109,6 +109,16 @@ curl -H "Authorization: Bearer $TOKEN" "http://localhost:8080/api/v1/search?q=ra
 
 이 저장소에는 카탈로그 데이터가 없습니다. 데이터를 넣기 전에도 서버는 실행되지만, 카테고리와 품목 목록은 503으로 응답하고 검색 결과는 비어 있습니다.
 
+### 참가격 과거 CSV 넣기
+
+[공공데이터포털의 참가격 CSV](https://www.data.go.kr/data/3043385/fileData.do)를 관리자 토큰으로 올리면 뒤에서 적재합니다. 응답의 `fetchId`로 수집 기록에서 결과를 확인합니다. 상품과 매장을 이름으로 찾으므로 참가격 상품과 매장 정보를 먼저 수집해 두어야 합니다.
+
+```bash
+curl -X POST "http://localhost:8080/api/v1/admin/chamgagyeok-csv?fileName=20261023.csv" \
+  -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: text/csv" \
+  --data-binary @생필품가격_20261023.csv
+```
+
 ### 테스트
 
 ```bash

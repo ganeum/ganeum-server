@@ -5,8 +5,11 @@ import static com.ganeum.global.jooq.Tables.CHAMGAGYEOK_PRICE;
 import static com.ganeum.global.jooq.Tables.CHAMGAGYEOK_STORE;
 import static org.jooq.impl.DSL.exists;
 import static org.jooq.impl.DSL.field;
+import static org.jooq.impl.DSL.max;
+import static org.jooq.impl.DSL.select;
 import static org.jooq.impl.DSL.selectOne;
 
+import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -14,6 +17,7 @@ import lombok.RequiredArgsConstructor;
 import org.jooq.DSLContext;
 import org.jooq.Field;
 import org.jooq.Record3;
+import org.jooq.Records;
 import org.jooq.Result;
 import org.springframework.stereotype.Repository;
 
@@ -30,6 +34,21 @@ public class ChamgagyeokQueryRepository {
                 .from(CHAMGAGYEOK_GOOD)
                 .orderBy(CHAMGAGYEOK_GOOD.SOURCE_FETCH_ID.desc(), CHAMGAGYEOK_GOOD.GOOD_ID)
                 .fetch(CHAMGAGYEOK_GOOD.GOOD_ID);
+    }
+
+    public List<ListedProduct> findListedProducts() {
+        return dslContext
+                .select(
+                        CHAMGAGYEOK_GOOD.GOOD_ID,
+                        CHAMGAGYEOK_GOOD.NAME,
+                        CHAMGAGYEOK_GOOD.SUB_CLASS_CODE,
+                        CHAMGAGYEOK_GOOD.AMOUNT,
+                        CHAMGAGYEOK_GOOD.AMOUNT_UNIT)
+                .from(CHAMGAGYEOK_GOOD)
+                .where(CHAMGAGYEOK_GOOD.SOURCE_FETCH_ID.eq(
+                        select(max(CHAMGAGYEOK_GOOD.SOURCE_FETCH_ID)).from(CHAMGAGYEOK_GOOD)))
+                .orderBy(CHAMGAGYEOK_GOOD.GOOD_ID)
+                .fetch(Records.mapping(ListedProduct::new));
     }
 
     /** 이름이 같은 상품이 둘이면 어느 쪽인지 정할 수 없어서 뺀다. */
@@ -72,4 +91,6 @@ public class ChamgagyeokQueryRepository {
         });
         return entpIds;
     }
+
+    public record ListedProduct(long goodId, String name, String subClassCode, BigDecimal amount, String amountUnit) {}
 }

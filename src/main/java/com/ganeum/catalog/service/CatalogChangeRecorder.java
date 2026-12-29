@@ -3,13 +3,8 @@ package com.ganeum.catalog.service;
 import com.ganeum.catalog.entity.CatalogChange;
 import com.ganeum.catalog.entity.CatalogChangeAction;
 import com.ganeum.catalog.entity.CatalogTargetType;
-import com.ganeum.catalog.entity.CatalogVersion;
 import com.ganeum.catalog.repository.command.CatalogChangeRepository;
-import com.ganeum.catalog.repository.command.CatalogVersionRepository;
-import com.ganeum.catalog.repository.query.CatalogVersionQueryRepository;
 import java.time.Clock;
-import java.time.Instant;
-import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -22,8 +17,7 @@ import tools.jackson.databind.json.JsonMapper;
 public class CatalogChangeRecorder {
 
     private final CatalogChangeRepository catalogChangeRepository;
-    private final CatalogVersionRepository catalogVersionRepository;
-    private final CatalogVersionQueryRepository catalogVersionQueryRepository;
+    private final CatalogVersionService catalogVersionService;
     private final JsonMapper jsonMapper;
     private final Clock clock;
 
@@ -56,15 +50,14 @@ public class CatalogChangeRecorder {
             CatalogChangeAction action,
             String beforeValue,
             String afterValue) {
-        String version = UUID.randomUUID().toString();
-        Instant changedAt = clock.instant();
-        // 아래 품목 수는 jOOQ로 세므로, JPA로 바꾼 것을 먼저 DB에 보내야 이번 변경까지 센다.
-        catalogChangeRepository.saveAndFlush(CatalogChange.create(
-                adminId, version, targetType, targetId, action, beforeValue, afterValue, changedAt));
-        catalogVersionRepository.save(CatalogVersion.create(
-                version,
-                catalogVersionQueryRepository.countActiveItems(),
-                catalogVersionQueryRepository.countActiveProducts(),
-                changedAt));
+        catalogChangeRepository.save(CatalogChange.create(
+                adminId,
+                catalogVersionService.raise(),
+                targetType,
+                targetId,
+                action,
+                beforeValue,
+                afterValue,
+                clock.instant()));
     }
 }

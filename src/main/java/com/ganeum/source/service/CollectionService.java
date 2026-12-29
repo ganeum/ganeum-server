@@ -7,6 +7,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.task.AsyncTaskExecutor;
 import org.springframework.stereotype.Service;
 
@@ -17,14 +18,17 @@ public class CollectionService {
     private final Map<FetchSource, SourceCollector> collectors;
     private final SourceFetchService sourceFetchService;
     private final AsyncTaskExecutor applicationTaskExecutor;
+    private final ApplicationEventPublisher eventPublisher;
 
     CollectionService(
             List<SourceCollector> collectors,
             SourceFetchService sourceFetchService,
-            AsyncTaskExecutor applicationTaskExecutor) {
+            AsyncTaskExecutor applicationTaskExecutor,
+            ApplicationEventPublisher eventPublisher) {
         this.collectors = collectors.stream().collect(Collectors.toMap(SourceCollector::source, Function.identity()));
         this.sourceFetchService = sourceFetchService;
         this.applicationTaskExecutor = applicationTaskExecutor;
+        this.eventPublisher = eventPublisher;
     }
 
     // @Transactional을 붙이면 실패할 때 이미 받은 값까지 사라진다.
@@ -44,9 +48,19 @@ public class CollectionService {
         try {
             collecting.accept(progress);
             sourceFetchService.succeed(progress);
+            publishCollected(source);
         } catch (RuntimeException exception) {
             log.error("수집 실패: source={}, fetchId={}", source, progress.getFetchId(), exception);
             sourceFetchService.fail(progress, describe(exception));
+        }
+    }
+
+    // 상품을 만들지 못해도 원본은 이미 받았으므로 회차를 실패로 바꾸지 않는다.
+    private void publishCollected(FetchSource source) {
+        try {
+            eventPublisher.publishEvent(new SourceCollected(source));
+        } catch (RuntimeException exception) {
+            log.error("수집한 원본으로 상품을 만들지 못했다: source={}", source, exception);
         }
     }
 

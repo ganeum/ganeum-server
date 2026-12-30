@@ -2,6 +2,7 @@ package com.ganeum.source.controller;
 
 import com.ganeum.source.dto.LinkedOnlineGroupListResponse;
 import com.ganeum.source.dto.LinkedOnlineGroupResponse;
+import com.ganeum.source.dto.OnlineGroupApproveRequest;
 import com.ganeum.source.dto.OnlineGroupLinkRequest;
 import com.ganeum.source.dto.OnlineGroupListResponse;
 import com.ganeum.source.dto.OnlineGroupResponse;
@@ -30,9 +31,10 @@ public class AdminOnlineGroupController {
 
     @GetMapping
     public OnlineGroupListResponse getGroups(
+            @RequestParam(required = false) Boolean approvable,
             @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int limit) {
-        return onlineGroupAdminService.getGroups(cursor, limit);
+        return onlineGroupAdminService.getGroups(approvable, cursor, limit);
     }
 
     @GetMapping("/{groupId}")
@@ -51,6 +53,12 @@ public class AdminOnlineGroupController {
     @GetMapping("/linked/{groupId}")
     public LinkedOnlineGroupResponse getLinkedGroup(@PathVariable long groupId) {
         return onlineGroupAdminService.getLinkedGroup(groupId);
+    }
+
+    @PostMapping("/approve")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void approve(@Valid @RequestBody OnlineGroupApproveRequest request) {
+        onlineGroupAdminService.approve(request);
     }
 
     @PostMapping("/{groupId}/link")

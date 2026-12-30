@@ -105,7 +105,12 @@ public class OnlineGroupQueryRepository {
                         new UnreadListing(listing.value1(), listing.value2(), itemCodes.get(listing.value1())));
     }
 
-    public List<UncheckedGroup> findUncheckedGroups() {
+    public boolean hasUncheckedGroups() {
+        return dslContext.fetchExists(ONLINE_GROUP, isUnchecked());
+    }
+
+    // 판매글을 더하는 중인 묶음을 읽으면 옛 판매글로 판단하므로, 잠긴 묶음은 빼고 다음에 확인한다.
+    public List<UncheckedGroup> findUncheckedGroupsForUpdate() {
         return dslContext
                 .select(
                         ONLINE_GROUP.ID,
@@ -116,9 +121,10 @@ public class OnlineGroupQueryRepository {
                         ONLINE_GROUP.UNIT,
                         ONLINE_GROUP.LISTING_COUNT)
                 .from(ONLINE_GROUP)
-                .where(ONLINE_GROUP.STATUS.eq(WAITING))
-                .and(ONLINE_GROUP.WAITING_REASON.isNull())
+                .where(isUnchecked())
                 .orderBy(ONLINE_GROUP.ID)
+                .forUpdate()
+                .skipLocked()
                 .fetch(group -> new UncheckedGroup(
                         group.value1(),
                         group.value2(),
@@ -169,16 +175,26 @@ public class OnlineGroupQueryRepository {
                         AmountUnit.valueOf(product.value5())));
     }
 
-    public List<WaitingGroup> findWaitingPage(ListingCountCursor after, int limit) {
+    public List<WaitingGroup> findWaitingPage(Boolean approvable, ListingCountCursor after, int limit) {
         return selectWaitingGroups()
-                .where(isWorthChecking(), isAfter(after))
+                .where(isWorthChecking(), isApprovable(approvable), isAfter(after))
                 .orderBy(ONLINE_GROUP.LISTING_COUNT.desc(), ONLINE_GROUP.ID)
                 .limit(limit)
                 .fetch(Records.mapping(WaitingGroup::new));
     }
 
-    public int countWaiting() {
-        return dslContext.fetchCount(ONLINE_GROUP, isWorthChecking());
+    public int countWaiting(Boolean approvable) {
+        return dslContext.fetchCount(ONLINE_GROUP, isWorthChecking().and(isApprovable(approvable)));
+    }
+
+    // 배치가 잠근 묶음을 기다리면 서로 기다리다가 한쪽이 취소될 수 있어서 빼고 돌려준다.
+    public List<WaitingGroup> findApprovableForUpdate(Collection<Long> groupIds) {
+        return selectWaitingGroups()
+                .where(ONLINE_GROUP.ID.in(groupIds), ONLINE_GROUP.STATUS.eq(WAITING), isApprovable(true))
+                .orderBy(ONLINE_GROUP.ID)
+                .forUpdate()
+                .skipLocked()
+                .fetch(Records.mapping(WaitingGroup::new));
     }
 
     public Optional<WaitingGroup> findWaiting(long groupId) {
@@ -248,6 +264,21 @@ public class OnlineGroupQueryRepository {
                         .LISTING_COUNT
                         .ge(WaitingReason.MIN_LISTINGS)
                         .or(ONLINE_GROUP.WAITING_REASON.eq(WaitingReason.REOPENED.name())));
+    }
+
+    private static Condition isUnchecked() {
+        return ONLINE_GROUP.STATUS.eq(WAITING).and(ONLINE_GROUP.WAITING_REASON.isNull());
+    }
+
+    private static Condition isApprovable(Boolean approvable) {
+        if (approvable == null) {
+            return noCondition();
+        }
+        String needsApproval = WaitingReason.NEEDS_APPROVAL.name();
+        if (approvable) {
+            return ONLINE_GROUP.WAITING_REASON.eq(needsApproval);
+        }
+        return ONLINE_GROUP.WAITING_REASON.isDistinctFrom(needsApproval);
     }
 
     private static Condition isAfter(ListingCountCursor cursor) {

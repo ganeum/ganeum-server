@@ -123,6 +123,7 @@ public class OnlineGroupBulkRepository {
                 batch -> dslContext
                         .update(ONLINE_GROUP)
                         .set(ONLINE_GROUP.STATUS, LINKED)
+                        .setNull(ONLINE_GROUP.WAITING_REASON)
                         .where(ONLINE_GROUP.ID.in(batch))
                         .execute());
     }

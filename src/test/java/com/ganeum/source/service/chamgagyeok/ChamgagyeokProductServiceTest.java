@@ -198,9 +198,15 @@ class ChamgagyeokProductServiceTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("새 상품이 생긴 품목에서 기다리던 온라인 묶음은 다시 확인하게 한다")
+    @DisplayName("새 상품이 생긴 품목에서 기다리던 온라인 묶음은 바로 다시 확인해, 이름과 용량이 같으면 그 상품에 연결한다")
     void rechecksWaitingOnlineGroups() {
         // given
+        dslContext
+                .insertInto(ITEM_SOURCE_CODE)
+                .set(ITEM_SOURCE_CODE.ITEM_ID, RAMEN)
+                .set(ITEM_SOURCE_CODE.SOURCE, "ONLINE")
+                .set(ITEM_SOURCE_CODE.CODE, "A01110")
+                .execute();
         dslContext
                 .insertInto(ONLINE_GROUP)
                 .set(ONLINE_GROUP.ITEM_ID, RAMEN)
@@ -217,7 +223,16 @@ class ChamgagyeokProductServiceTest extends IntegrationTestSupport {
         chamgagyeokProductService.syncProducts();
 
         // then
-        assertThat(dslContext.fetchSingle(ONLINE_GROUP).getWaitingReason()).isNull();
+        assertThat(dslContext.fetchSingle(ONLINE_GROUP)).satisfies(group -> {
+            assertThat(group.getStatus()).isEqualTo("LINKED");
+            assertThat(dslContext.fetchExists(
+                            PRODUCT_SOURCE_CODE,
+                            PRODUCT_SOURCE_CODE.PRODUCT_ID.eq(
+                                    product("참가격:9001").getId()),
+                            PRODUCT_SOURCE_CODE.SOURCE.eq("ONLINE"),
+                            PRODUCT_SOURCE_CODE.CODE.eq(String.valueOf(group.getId()))))
+                    .isTrue();
+        });
     }
 
     private List<ChamgagyeokProduct> with(ChamgagyeokProduct... newProducts) {

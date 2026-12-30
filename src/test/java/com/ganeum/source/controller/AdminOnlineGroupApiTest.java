@@ -17,10 +17,11 @@ import com.ganeum.account.service.AccessTokenService;
 import com.ganeum.catalog.CatalogFixture;
 import com.ganeum.source.repository.bulk.OnlinePriceBulkRepository;
 import com.ganeum.source.repository.bulk.OnlinePriceBulkRepository.ListingPrice;
-import com.ganeum.source.service.online.OnlineProductService;
+import com.ganeum.source.service.online.OnlineGroupService;
 import com.jayway.jsonpath.JsonPath;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,6 +41,7 @@ class AdminOnlineGroupApiTest extends IntegrationTestSupport {
 
     static final String GROUPS = "/api/v1/admin/online-groups";
     static final String LINKED_GROUPS = GROUPS + "/linked";
+    static final String APPROVE = GROUPS + "/approve";
     static final LocalDate PRICE_DATE = LocalDate.of(2026, 12, 18);
     static final String RAMEN_CODE = "A01110";
     static final long RAMEN = 115L;
@@ -51,7 +53,7 @@ class AdminOnlineGroupApiTest extends IntegrationTestSupport {
     AccessTokenService accessTokenService;
 
     @Autowired
-    OnlineProductService onlineProductService;
+    OnlineGroupService onlineGroupService;
 
     @Autowired
     OnlinePriceBulkRepository onlinePriceBulkRepository;
@@ -69,7 +71,7 @@ class AdminOnlineGroupApiTest extends IntegrationTestSupport {
         saveListings(100, 6, "【%s】 장인 라면 120g %d개");
         saveListings(200, 5, "【%s】 라면 110g %d개");
         saveListings(300, 4, "【%s】 건면 라면 100g %d개");
-        onlineProductService.registerProducts();
+        onlineGroupService.groupListings();
     }
 
     @Test
@@ -112,7 +114,7 @@ class AdminOnlineGroupApiTest extends IntegrationTestSupport {
         // then
         response.andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.packCount").value(1))
-                .andExpect(jsonPath("$.data.reason").value("브랜드가 다른 판매글이 섞여 있어요."))
+                .andExpect(jsonPath("$.data.reason").value("이름에 아는 브랜드가 없어서 어느 상품인지 확인해야 해요."))
                 .andExpect(jsonPath("$.data.listings.length()").value(6))
                 .andExpect(jsonPath("$.data.listings[0].id").value(String.valueOf(listingId)))
                 .andExpect(jsonPath("$.data.listings[0].price").value(1300))
@@ -182,7 +184,7 @@ class AdminOnlineGroupApiTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("새 상품 등록을 취소하면 상품을 중지하고, 다시 등록하면 같은 번호를 쓴다. 취소한 묶음은 배치가 저절로 등록하지 않는다")
+    @DisplayName("새 상품 등록을 취소하면 상품을 중지하고, 다시 등록하면 같은 번호를 쓴다. 취소한 묶음은 배치가 승인할 목록에 다시 올리지 않는다")
     void reopeningRetiresNewProduct() throws Exception {
         // given
         long groupId = groupId("장인 라면");
@@ -193,7 +195,7 @@ class AdminOnlineGroupApiTest extends IntegrationTestSupport {
         // when: 등록을 취소한 뒤 판매글이 늘었다
         send(post(GROUPS + "/" + groupId + "/reopen"));
         saveListing(900, "장인 라면 120g 30개");
-        onlineProductService.registerProducts();
+        onlineGroupService.groupListings();
 
         // then
         assertThat(dslContext.fetchSingle(PRODUCT, PRODUCT.ID.eq(productId)).getRetired())
@@ -239,10 +241,105 @@ class AdminOnlineGroupApiTest extends IntegrationTestSupport {
     }
 
     @Test
+    @DisplayName("승인할 묶음만 골라 보고 한꺼번에 승인하면, 새 상품으로 등록되고 목록에서 빠진다")
+    void approvesClearGroups() throws Exception {
+        // given
+        long groupId = saveClearGroup();
+        for (int packCount = 1; packCount <= 5; packCount++) {
+            saveListing(500 + packCount, "농심 도전 라면 140g %d개".formatted(packCount), 1300 * packCount);
+        }
+        onlineGroupService.groupListings();
+        long otherGroupId = groupId("농심 도전 라면");
+
+        // when: 승인할 목록과 따로 확인할 목록을 나눠 읽는다
+        ResultActions approvableList = send(get(GROUPS).param("approvable", "true"));
+        ResultActions unclearList = send(get(GROUPS).param("approvable", "false"));
+
+        // then
+        approvableList
+                .andExpect(jsonPath("$.data.totalCount").value(2))
+                .andExpect(jsonPath("$.data.items[0].name").value("오뚜기 도전 라면"))
+                .andExpect(jsonPath("$.data.items[1].name").value("농심 도전 라면"));
+        unclearList
+                .andExpect(jsonPath("$.data.totalCount").value(2))
+                .andExpect(jsonPath("$.data.items[0].name").value("장인 라면"))
+                .andExpect(jsonPath("$.data.items[1].name").value("라면"));
+        assertThat(dslContext.fetchCount(PRODUCT, PRODUCT.ORIGIN.eq("ONLINE"))).isZero();
+
+        // when: 둘 다 승인한다
+        ResultActions response = approve(groupId, otherGroupId);
+
+        // then
+        response.andExpect(status().isNoContent());
+        assertThat(dslContext.fetchSingle(
+                        PRODUCT, PRODUCT.ID.eq(linkedProductIds(groupId).getFirst())))
+                .satisfies(product -> {
+                    assertThat(product.getName()).isEqualTo("오뚜기 도전 라면");
+                    assertThat(product.getSpecLabel()).isEqualTo("130g");
+                    assertThat(product.getRetired()).isFalse();
+                });
+        assertThat(linkedProductIds(otherGroupId)).hasSize(1);
+        send(get(GROUPS).param("approvable", "true"))
+                .andExpect(jsonPath("$.data.totalCount").value(0));
+        send(get(LINKED_GROUPS)).andExpect(jsonPath("$.data.totalCount").value(2));
+    }
+
+    @Test
+    @DisplayName("승인할 수 없는 묶음이 하나라도 섞여 있으면 409이고 아무것도 등록하지 않는다")
+    void approvesAllOrNothing() throws Exception {
+        // given
+        long clearGroupId = saveClearGroup();
+
+        // when, then
+        approve(clearGroupId, groupId("장인 라면"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("목록을 연 뒤에 바뀐 상품이 있어요. 다시 확인해 주세요."));
+        assertThat(dslContext.fetchCount(PRODUCT, PRODUCT.ORIGIN.eq("ONLINE"))).isZero();
+
+        // when: 두 관리자가 같은 묶음을 동시에 승인한다
+        List<MockHttpServletResponse> responses = sendAtTheSameTime(2, () -> approve(clearGroupId));
+
+        // then
+        assertThat(responses).extracting(MockHttpServletResponse::getStatus).containsExactlyInAnyOrder(204, 409);
+        assertThat(dslContext.fetchCount(PRODUCT, PRODUCT.ORIGIN.eq("ONLINE"))).isOne();
+    }
+
+    @Test
+    @DisplayName("배치가 쓰고 있는 묶음을 승인하면 기다리지 않고 409로 답한다")
+    void approvingDoesNotWaitForBatch() throws Exception {
+        // given
+        long groupId = saveClearGroup();
+
+        // when: 배치의 트랜잭션이 묶음을 잠그고 있는 동안 승인한다
+        List<MockHttpServletResponse> responses = dslContext.transactionResult(batch -> {
+            batch.dsl()
+                    .selectFrom(ONLINE_GROUP)
+                    .where(ONLINE_GROUP.ID.eq(groupId))
+                    .forUpdate()
+                    .fetch();
+            return sendAtTheSameTime(1, () -> approve(groupId));
+        });
+
+        // then
+        assertThat(responses).extracting(MockHttpServletResponse::getStatus).containsExactly(409);
+        approve(groupId).andExpect(status().isNoContent());
+    }
+
+    @Test
+    @DisplayName("승인할 묶음을 하나도 고르지 않으면 400이다")
+    void rejectsEmptyApproval() throws Exception {
+        // when
+        ResultActions response = approve();
+
+        // then
+        response.andExpect(status().isBadRequest());
+    }
+
+    @Test
     @DisplayName("상품에 연결한 묶음만 최근에 연결한 순서로 나오고, cursor로 이어서 읽는다")
     void listsLinkedGroupsFromLatest() throws Exception {
-        // given: 배치가 저절로 등록한 묶음이 하나 있고, 관리자가 다른 묶음을 신라면(5개입)에 연결했다
-        registerAutomatically();
+        // given: 관리자가 묶음 하나를 승인하고, 다른 묶음을 신라면(5개입)에 연결했다
+        approveClearGroup();
         link(groupId("장인 라면"), SHIN_RAMEN_PRODUCT, choicesOf(listingIds("장인 라면")))
                 .andExpect(status().isNoContent());
 
@@ -267,8 +364,8 @@ class AdminOnlineGroupApiTest extends IntegrationTestSupport {
         // then
         secondPage
                 .andExpect(jsonPath("$.data.items.length()").value(1))
-                .andExpect(jsonPath("$.data.items[0].name").value("도전 라면"))
-                .andExpect(jsonPath("$.data.items[0].product.name").value("도전 라면"))
+                .andExpect(jsonPath("$.data.items[0].name").value("오뚜기 도전 라면"))
+                .andExpect(jsonPath("$.data.items[0].product.name").value("오뚜기 도전 라면"))
                 .andExpect(jsonPath("$.data.nextCursor").isEmpty());
     }
 
@@ -276,7 +373,7 @@ class AdminOnlineGroupApiTest extends IntegrationTestSupport {
     @DisplayName("연결한 묶음을 판매글 묶음의 이름이나 상품의 이름으로 찾고, %와 _는 글자 그대로 찾는다")
     void searchesLinkedGroupsByName() throws Exception {
         // given
-        registerAutomatically();
+        approveClearGroup();
         link(groupId("장인 라면"), SHIN_RAMEN_PRODUCT, choicesOf(listingIds("장인 라면")))
                 .andExpect(status().isNoContent());
 
@@ -298,10 +395,10 @@ class AdminOnlineGroupApiTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("저절로 등록한 묶음을 열어 판매글을 보고 되돌리면, 연결 목록에서 빠지고 확인할 목록으로 간다")
-    void reopensAutomaticallyRegisteredGroup() throws Exception {
+    @DisplayName("승인한 묶음을 열어 판매글을 보고 되돌리면, 연결 목록에서 빠지고 확인할 목록으로 간다")
+    void reopensApprovedGroup() throws Exception {
         // given
-        long groupId = registerAutomatically();
+        long groupId = approveClearGroup();
         long productId = linkedProductIds(groupId).getFirst();
 
         // when: 연결한 묶음을 연다
@@ -310,7 +407,7 @@ class AdminOnlineGroupApiTest extends IntegrationTestSupport {
         // then
         detailResponse
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.name").value("도전 라면"))
+                .andExpect(jsonPath("$.data.name").value("오뚜기 도전 라면"))
                 .andExpect(jsonPath("$.data.product.id").value(productId))
                 .andExpect(jsonPath("$.data.listings.length()").value(5))
                 .andExpect(jsonPath("$.data.listings[0].price").value(1200))
@@ -353,7 +450,7 @@ class AdminOnlineGroupApiTest extends IntegrationTestSupport {
         long groupId = groupId("장인 라면");
         List<String> choices = choicesOf(listingIds("장인 라면"));
         saveListing(900, "【가】 장인 라면 120g 30개");
-        onlineProductService.registerProducts();
+        onlineGroupService.groupListings();
 
         // when
         ResultActions changedResponse = link(groupId, null, choices);
@@ -410,12 +507,18 @@ class AdminOnlineGroupApiTest extends IntegrationTestSupport {
         response.andExpect(status().isForbidden());
     }
 
-    private long registerAutomatically() {
+    private long approveClearGroup() throws Exception {
+        long groupId = saveClearGroup();
+        approve(groupId).andExpect(status().isNoContent());
+        return groupId;
+    }
+
+    private long saveClearGroup() {
         for (int packCount = 1; packCount <= 5; packCount++) {
-            saveListing(400 + packCount, "도전 라면 130g %d개".formatted(packCount), 1200 * packCount);
+            saveListing(400 + packCount, "오뚜기 도전 라면 130g %d개".formatted(packCount), 1200 * packCount);
         }
-        onlineProductService.registerProducts();
-        return groupId("도전 라면");
+        onlineGroupService.groupListings();
+        return groupId("오뚜기 도전 라면");
     }
 
     private void saveListings(long firstPi, int count, String nameFormat) {
@@ -456,6 +559,13 @@ class AdminOnlineGroupApiTest extends IntegrationTestSupport {
                 .from(PRODUCT_SOURCE_CODE)
                 .where(PRODUCT_SOURCE_CODE.SOURCE.eq("ONLINE"), PRODUCT_SOURCE_CODE.CODE.eq(String.valueOf(groupId)))
                 .fetch(PRODUCT_SOURCE_CODE.PRODUCT_ID);
+    }
+
+    private ResultActions approve(long... groupIds) throws Exception {
+        String ids = Arrays.stream(groupIds).mapToObj("\"%d\""::formatted).collect(Collectors.joining(","));
+        return send(post(APPROVE).contentType(MediaType.APPLICATION_JSON).content("""
+                        {"groupIds": [%s]}
+                        """.formatted(ids)));
     }
 
     private ResultActions link(long groupId, Long productId, List<String> choices) throws Exception {

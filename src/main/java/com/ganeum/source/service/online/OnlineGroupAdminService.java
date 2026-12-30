@@ -10,6 +10,7 @@ import com.ganeum.global.error.ErrorCode;
 import com.ganeum.global.pagination.IdCursor;
 import com.ganeum.source.dto.LinkedOnlineGroupListResponse;
 import com.ganeum.source.dto.LinkedOnlineGroupResponse;
+import com.ganeum.source.dto.OnlineGroupApproveRequest;
 import com.ganeum.source.dto.OnlineGroupLinkRequest;
 import com.ganeum.source.dto.OnlineGroupLinkRequest.LinkedListing;
 import com.ganeum.source.dto.OnlineGroupListResponse;
@@ -38,6 +39,7 @@ public class OnlineGroupAdminService {
     private static final String LINKED = "LINKED";
     private static final String SKIPPED = "SKIPPED";
     private static final String NO_GRADE = "";
+    private static final String SOURCE_KEY_PREFIX = "온라인:";
 
     // 묶음은 한 개 용량이 같은 판매글을 모은 것이라 늘 한 개짜리다.
     private static final int SINGLE_PACK = 1;
@@ -48,10 +50,10 @@ public class OnlineGroupAdminService {
     private final ProductRegistry productRegistry;
 
     // 한 개 더 읽어서 다음 페이지가 있는지 안다.
-    public OnlineGroupListResponse getGroups(String cursor, int limit) {
-        List<WaitingGroup> fetchedGroups =
-                onlineGroupQueryRepository.findWaitingPage(ListingCountCursorCodec.decode(cursor), limit + 1);
-        int totalCount = onlineGroupQueryRepository.countWaiting();
+    public OnlineGroupListResponse getGroups(Boolean approvable, String cursor, int limit) {
+        List<WaitingGroup> fetchedGroups = onlineGroupQueryRepository.findWaitingPage(
+                approvable, ListingCountCursorCodec.decode(cursor), limit + 1);
+        int totalCount = onlineGroupQueryRepository.countWaiting(approvable);
         if (fetchedGroups.size() <= limit) {
             return new OnlineGroupListResponse(toItems(fetchedGroups), null, totalCount);
         }
@@ -104,6 +106,20 @@ public class OnlineGroupAdminService {
                 onlineGroupQueryRepository.findListingsWithPrice(groupId));
     }
 
+    public void approve(OnlineGroupApproveRequest request) {
+        productRegistry.change(editor -> {
+            List<WaitingGroup> groups = onlineGroupQueryRepository.findApprovableForUpdate(request.groupIds());
+            if (groups.size() != request.groupIds().size()) {
+                throw new ApiException(ErrorCode.CONFLICT, "목록을 연 뒤에 바뀐 상품이 있어요. 다시 확인해 주세요.");
+            }
+            for (WaitingGroup group : groups) {
+                linkTo(register(editor, group), group.id(), editor);
+            }
+            onlineGroupBulkRepository.markLinked(
+                    groups.stream().map(WaitingGroup::id).toList());
+        });
+    }
+
     public void link(long groupId, OnlineGroupLinkRequest request) {
         productRegistry.change(editor -> {
             WaitingGroup group = lockWaiting(groupId);
@@ -113,8 +129,7 @@ public class OnlineGroupAdminService {
                     request.listings().stream()
                             .map(listing -> new ListingChoice(listing.id(), listing.packCount(), listing.included()))
                             .toList());
-            long productId = chooseProduct(editor, group, request.productId());
-            editor.link(productId, ProductSource.ONLINE, String.valueOf(groupId), NO_GRADE);
+            linkTo(chooseProduct(editor, group, request.productId()), groupId, editor);
             onlineGroupBulkRepository.changeStatus(groupId, LINKED, null);
         });
     }
@@ -135,7 +150,7 @@ public class OnlineGroupAdminService {
                 return;
             }
             editor.unlink(ProductSource.ONLINE, String.valueOf(groupId));
-            editor.retireUnlinkedOnlineProduct(OnlineProductService.sourceKeyOf(groupId));
+            editor.retireUnlinkedOnlineProduct(SOURCE_KEY_PREFIX + groupId);
             onlineGroupBulkRepository.changeStatus(groupId, WAITING, WaitingReason.REOPENED);
         });
     }
@@ -159,15 +174,7 @@ public class OnlineGroupAdminService {
 
     private long chooseProduct(ProductEditor editor, WaitingGroup group, Long productId) {
         if (productId == null) {
-            return editor.saveOnlineProduct(
-                    OnlineProductService.sourceKeyOf(group.id()),
-                    new ProductDetails(
-                            group.itemId(),
-                            group.name(),
-                            group.size(),
-                            group.amount(),
-                            AmountUnit.valueOf(group.unit()),
-                            SINGLE_PACK));
+            return register(editor, group);
         }
         boolean isProductOfItem = onlineGroupQueryRepository.findActiveProducts(group.itemId()).stream()
                 .map(Product::id)
@@ -176,6 +183,22 @@ public class OnlineGroupAdminService {
             throw new ApiException(ErrorCode.VALIDATION, "이 품목에서 쓰는 상품을 골라 주세요.");
         }
         return productId;
+    }
+
+    private static long register(ProductEditor editor, WaitingGroup group) {
+        return editor.saveOnlineProduct(
+                SOURCE_KEY_PREFIX + group.id(),
+                new ProductDetails(
+                        group.itemId(),
+                        group.name(),
+                        group.size(),
+                        group.amount(),
+                        AmountUnit.valueOf(group.unit()),
+                        SINGLE_PACK));
+    }
+
+    private static void linkTo(long productId, long groupId, ProductEditor editor) {
+        editor.link(productId, ProductSource.ONLINE, String.valueOf(groupId), NO_GRADE);
     }
 
     private static List<Group> toItems(List<WaitingGroup> groups) {

@@ -14,6 +14,7 @@ import com.ganeum.source.repository.query.ChamgagyeokQueryRepository.ListedProdu
 import com.ganeum.source.repository.query.SourceItemQueryRepository;
 import com.ganeum.source.repository.query.SourceItemQueryRepository.SourceItem;
 import com.ganeum.source.service.SourceCollected;
+import com.ganeum.source.service.online.OnlineGroupService;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -45,6 +46,7 @@ public class ChamgagyeokProductService {
     private final ChamgagyeokQueryRepository chamgagyeokQueryRepository;
     private final SourceItemQueryRepository sourceItemQueryRepository;
     private final OnlineGroupBulkRepository onlineGroupBulkRepository;
+    private final OnlineGroupService onlineGroupService;
     private final ProductRegistry productRegistry;
 
     @EventListener
@@ -56,6 +58,8 @@ public class ChamgagyeokProductService {
 
     public void syncProducts() {
         productRegistry.change(this::syncProducts);
+        // 다음 온라인 수집까지 미루면 승인할 묶음이 하루 동안 목록에서 사라진다.
+        onlineGroupService.checkGroups();
     }
 
     private void syncProducts(ProductEditor editor) {

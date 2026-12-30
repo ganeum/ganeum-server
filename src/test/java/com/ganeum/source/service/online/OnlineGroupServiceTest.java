@@ -14,6 +14,8 @@ import com.ganeum.source.repository.bulk.OnlinePriceBulkRepository;
 import com.ganeum.source.repository.bulk.OnlinePriceBulkRepository.ListingPrice;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.IntStream;
@@ -22,19 +24,18 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
-@DisplayName("온라인 판매글을 묶어 상품으로 등록하기")
-class OnlineProductServiceTest extends IntegrationTestSupport {
+@DisplayName("온라인 판매글을 묶어 상품에 연결하기")
+class OnlineGroupServiceTest extends IntegrationTestSupport {
 
     static final LocalDate PRICE_DATE = LocalDate.of(2026, 12, 18);
     static final String RAMEN_CODE = "A01110";
     static final long RAMEN = 115L;
     static final long CUP_RAMEN = 154L;
-    static final long FIRST_ONLINE_PRODUCT = 1_000_000L;
     static final long BIG_BOWL_PRODUCT = 255L;
     static final long SHIN_RAMEN_PRODUCT = 79L;
 
     @Autowired
-    OnlineProductService onlineProductService;
+    OnlineGroupService onlineGroupService;
 
     @Autowired
     OnlinePriceBulkRepository onlinePriceBulkRepository;
@@ -53,8 +54,8 @@ class OnlineProductServiceTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("같은 상품의 판매글이 5개 이상이면 온라인 상품으로 등록하고 묶음을 연결한다")
-    void registersClearGroup() {
+    @DisplayName("같은 상품의 판매글이 5개 이상이면 승인할 묶음으로 올리고, 상품은 만들지 않는다")
+    void clearGroupNeedsApproval() {
         // given
         saveListings(
                 "오뚜기 열라면 120g",
@@ -65,33 +66,32 @@ class OnlineProductServiceTest extends IntegrationTestSupport {
                 "오뚜기 열라면(120g) 10개");
 
         // when
-        onlineProductService.registerProducts();
+        onlineGroupService.groupListings();
 
         // then
-        assertThat(dslContext.fetchSingle(PRODUCT, PRODUCT.ORIGIN.eq("ONLINE"))).satisfies(product -> {
-            assertThat(product.getId()).isEqualTo(FIRST_ONLINE_PRODUCT);
-            assertThat(product.getItemId()).isEqualTo(RAMEN);
-            assertThat(product.getSourceKey()).startsWith("온라인:");
-            assertThat(product.getName()).isEqualTo("오뚜기 열라면");
-            assertThat(product.getSpecLabel()).isEqualTo("120g");
-            assertThat(product.getAmount()).isEqualByComparingTo("120");
-        });
-        assertThat(dslContext.fetchSingle(ONLINE_GROUP, ONLINE_GROUP.STATUS.eq("LINKED")))
+        assertThat(dslContext.fetchSingle(ONLINE_GROUP, ONLINE_GROUP.WAITING_REASON.eq("NEEDS_APPROVAL")))
                 .satisfies(group -> {
+                    assertThat(group.getItemId()).isEqualTo(RAMEN);
+                    assertThat(group.getName()).isEqualTo("오뚜기 열라면");
+                    assertThat(group.getAmount()).isEqualByComparingTo("120");
+                    assertThat(group.getStatus()).isEqualTo("WAITING");
                     assertThat(group.getListingCount()).isEqualTo(5);
-                    assertThat(linkedProductIds(group.getId())).containsExactly(FIRST_ONLINE_PRODUCT);
+                    assertThat(linkedProductIds(group.getId())).isEmpty();
                 });
+        assertThat(dslContext.fetchCount(PRODUCT, PRODUCT.ORIGIN.eq("ONLINE"))).isZero();
+        assertThat(dslContext.fetchCount(CATALOG_VERSION)).isZero();
         assertThat(parsedPacks()).containsExactlyInAnyOrder(1, 5, 20, 1, 40, 10);
     }
 
     @Test
-    @DisplayName("이름과 한 개 용량이 같은 참가격 상품이 있으면 판매글이 하나여도 그 상품에 연결한다")
+    @DisplayName("이름과 한 개 용량이 같은 참가격 상품이 있으면 판매글이 하나여도 승인 없이 연결하고, 바뀐 것이 없으면 카탈로그 버전을 올리지 않는다")
     void linksToExistingProduct() {
         // given: 신라면(5개입)은 참가격에 한 개 용량이 없어서 이름만으로 잇는다
         saveListings("농심 신라면 큰사발면 114g 16개", "신라면 120g 5개");
 
-        // when
-        onlineProductService.registerProducts();
+        // when: 바뀐 것이 없는 날에도 한 번 더 돈다
+        onlineGroupService.groupListings();
+        onlineGroupService.groupListings();
 
         // then
         assertThat(dslContext
@@ -101,6 +101,7 @@ class OnlineProductServiceTest extends IntegrationTestSupport {
                         .fetch(PRODUCT_SOURCE_CODE.PRODUCT_ID))
                 .containsExactlyInAnyOrder(BIG_BOWL_PRODUCT, SHIN_RAMEN_PRODUCT);
         assertThat(dslContext.fetchCount(PRODUCT, PRODUCT.ORIGIN.eq("ONLINE"))).isZero();
+        assertThat(dslContext.fetchCount(CATALOG_VERSION)).isOne();
     }
 
     @Test
@@ -111,7 +112,7 @@ class OnlineProductServiceTest extends IntegrationTestSupport {
         saveListing("Z99999", 900, "여성 겨울 코트 500g");
 
         // when
-        onlineProductService.registerProducts();
+        onlineGroupService.groupListings();
 
         // then
         assertThat(dslContext.fetchCount(ONLINE_GROUP)).isZero();
@@ -124,26 +125,47 @@ class OnlineProductServiceTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("판매글이 모자라면 기다리다가 5개가 되면 등록하고, 바뀐 것이 없으면 카탈로그 버전을 올리지 않는다")
-    void registersWhenListingsGrow() {
+    @DisplayName("판매글이 모자라면 기다리다가 5개가 되면 승인할 묶음이 된다")
+    void needsApprovalWhenListingsGrow() {
         // given
         saveListings("오뚜기 열라면 120g", "오뚜기 열라면 120g 5개", "오뚜기 열라면 120g 10개", "오뚜기 열라면 120g 20개");
 
         // when: 판매글이 4개다
-        onlineProductService.registerProducts();
+        onlineGroupService.groupListings();
 
         // then
         assertThat(dslContext.fetchSingle(ONLINE_GROUP).getWaitingReason()).isEqualTo("FEW_LISTINGS");
-        assertThat(dslContext.fetchCount(CATALOG_VERSION)).isZero();
 
         // when: 다음 날 하나가 더 나왔다
         saveListing(RAMEN_CODE, 500, "오뚜기 열라면 120g 40개");
-        onlineProductService.registerProducts();
-        onlineProductService.registerProducts();
+        onlineGroupService.groupListings();
 
         // then
-        assertThat(dslContext.fetchSingle(ONLINE_GROUP).getStatus()).isEqualTo("LINKED");
-        assertThat(dslContext.fetchCount(CATALOG_VERSION)).isOne();
+        assertThat(dslContext.fetchSingle(ONLINE_GROUP).getWaitingReason()).isEqualTo("NEEDS_APPROVAL");
+    }
+
+    @Test
+    @DisplayName("다른 배치가 판매글을 더하고 있는 묶음은 판단하지 않고 다음에 확인한다")
+    void skipsGroupBeingChanged() throws Exception {
+        // given: 다시 확인할 묶음이 하나 있다
+        saveListings("오뚜기 열라면 120g");
+        onlineGroupService.groupListings();
+        dslContext.update(ONLINE_GROUP).setNull(ONLINE_GROUP.WAITING_REASON).execute();
+
+        // when: 다른 트랜잭션이 그 묶음을 쓰는 동안 확인한다
+        dslContext.transaction(otherBatch -> {
+            otherBatch.dsl().selectFrom(ONLINE_GROUP).forUpdate().fetch();
+            CompletableFuture.runAsync(onlineGroupService::checkGroups).get(10, TimeUnit.SECONDS);
+        });
+
+        // then
+        assertThat(dslContext.fetchSingle(ONLINE_GROUP).getWaitingReason()).isNull();
+
+        // when: 다른 트랜잭션이 끝난 뒤에 다시 확인한다
+        onlineGroupService.checkGroups();
+
+        // then
+        assertThat(dslContext.fetchSingle(ONLINE_GROUP).getWaitingReason()).isEqualTo("FEW_LISTINGS");
     }
 
     @Test
@@ -151,11 +173,11 @@ class OnlineProductServiceTest extends IntegrationTestSupport {
     void changedNameKeepsPastPrices() {
         // given
         saveListing(RAMEN_CODE, 1, "농심 신라면 큰사발면 114g 16개");
-        onlineProductService.registerProducts();
+        onlineGroupService.groupListings();
 
         // when: 판매자가 같은 번호로 다른 상품을 판다
         saveListing(RAMEN_CODE, 1, "오뚜기 열라면 120g 5개");
-        onlineProductService.registerProducts();
+        onlineGroupService.groupListings();
 
         // then
         assertThat(dslContext

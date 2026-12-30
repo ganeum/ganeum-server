@@ -3,7 +3,6 @@ package com.ganeum.source.online;
 import java.math.BigDecimal;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
@@ -20,10 +19,12 @@ public enum WaitingReason {
     NO_ITEM_NAME("이름에 품목 이름이 없어서 다른 품목일 수 있어요."),
     OTHER_ITEM("다른 품목을 뜻하는 낱말이 있어요."),
     GENERIC_NAME("이름만으로는 어느 브랜드인지 알 수 없어요."),
-    MANY_BRANDS("브랜드가 다른 판매글이 섞여 있어요."),
+    NO_BRAND("이름에 아는 브랜드가 없어서 어느 상품인지 확인해야 해요."),
+    MANY_BRANDS("브랜드가 둘 이상 섞여 있어요."),
     MIXED_PRICE("한 개 값이 세 배 넘게 차이 나서 묶음 수를 잘못 읽었을 수 있어요."),
     REPEATED_LISTING("한 판매자가 번호만 바꿔 올린 글뿐이라 상품 이름을 믿기 어려워요."),
-    REOPENED("관리자가 연결을 취소했어요.");
+    REOPENED("관리자가 연결을 취소했어요."),
+    NEEDS_APPROVAL("이름과 가격이 분명한 상품이에요. 맞으면 승인해 주세요.");
 
     /** 온라인 판정에 필요한 판매글 수와 같다. */
     public static final int MIN_LISTINGS = 5;
@@ -35,33 +36,37 @@ public enum WaitingReason {
 
     private final String description;
 
-    public static Optional<WaitingReason> of(ItemCandidate item, ListingName name, List<GroupedListing> listings) {
+    public static WaitingReason of(ItemCandidate item, ListingName name, List<GroupedListing> listings) {
         if (listings.size() < MIN_LISTINGS) {
-            return Optional.of(FEW_LISTINGS);
+            return FEW_LISTINGS;
         }
         if (item.judgedByKamis()) {
-            return Optional.of(KAMIS_ITEM);
+            return KAMIS_ITEM;
         }
         if (!item.isComparableIn(name.unit())) {
-            return Optional.of(OTHER_UNIT);
+            return OTHER_UNIT;
         }
         if (!item.isNamedIn(name.cleanName())) {
-            return Optional.of(NO_ITEM_NAME);
+            return NO_ITEM_NAME;
         }
         if (item.looksLikeOtherItem(name.cleanName())) {
-            return Optional.of(OTHER_ITEM);
+            return OTHER_ITEM;
         }
         int lengthBesideItem =
                 name.cleanName().length() - item.keywordIn(name.cleanName()).length();
         if (lengthBesideItem < MIN_NAME_LENGTH_BESIDE_ITEM) {
-            return Optional.of(GENERIC_NAME);
+            return GENERIC_NAME;
         }
         List<String> listingNames = listings.stream().map(GroupedListing::name).toList();
-        if (brandsIn(listingNames).size() > 1) {
-            return Optional.of(MANY_BRANDS);
+        long brandCount = KnownBrands.countIn(name.cleanName());
+        if (brandCount == 0) {
+            return NO_BRAND;
+        }
+        if (brandCount > 1 || markedBrandsIn(listingNames).size() > 1) {
+            return MANY_BRANDS;
         }
         if (hasMixedPrices(listings)) {
-            return Optional.of(MIXED_PRICE);
+            return MIXED_PRICE;
         }
         long distinctNameCount = listingNames.stream()
                 .map(ListingNameReader::withoutSellerMarks)
@@ -69,9 +74,9 @@ public enum WaitingReason {
                 .distinct()
                 .count();
         if (distinctNameCount == 1) {
-            return Optional.of(REPEATED_LISTING);
+            return REPEATED_LISTING;
         }
-        return Optional.empty();
+        return NEEDS_APPROVAL;
     }
 
     private static boolean hasMixedPrices(List<GroupedListing> listings) {
@@ -86,7 +91,7 @@ public enum WaitingReason {
         return highest.compareTo(lowest.multiply(MAX_PRICE_RATIO)) > 0;
     }
 
-    private static Set<String> brandsIn(List<String> listingNames) {
+    private static Set<String> markedBrandsIn(List<String> listingNames) {
         return listingNames.stream()
                 .flatMap(listingName -> BRAND.matcher(listingName).results())
                 .map((MatchResult brand) -> brand.group(1))

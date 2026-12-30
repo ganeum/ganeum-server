@@ -1,7 +1,6 @@
 package com.ganeum.source.service.online;
 
 import com.ganeum.catalog.AmountUnit;
-import com.ganeum.catalog.ProductDetails;
 import com.ganeum.catalog.ProductEditor;
 import com.ganeum.catalog.ProductRegistry;
 import com.ganeum.catalog.ProductSource;
@@ -25,7 +24,6 @@ import java.util.Collection;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -36,31 +34,30 @@ import org.springframework.stereotype.Service;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class OnlineProductService {
+public class OnlineGroupService {
 
     private static final int BATCH_SIZE = 2000;
     private static final String NO_GRADE = "";
-    private static final String SOURCE_KEY_PREFIX = "온라인:";
 
     private final OnlineGroupQueryRepository onlineGroupQueryRepository;
     private final OnlineGroupBulkRepository onlineGroupBulkRepository;
     private final ProductRegistry productRegistry;
 
     @EventListener
-    void registerAfterCollection(SourceCollected collected) {
+    void groupAfterCollection(SourceCollected collected) {
         if (collected.source() == FetchSource.ONLINE_PRICE) {
-            registerProducts();
+            groupListings();
         }
     }
 
-    static String sourceKeyOf(long groupId) {
-        return SOURCE_KEY_PREFIX + groupId;
-    }
-
-    public void registerProducts() {
+    public void groupListings() {
         Map<String, List<ItemCandidate>> candidatesByCode = onlineGroupQueryRepository.findCandidatesByOnlineCode();
         readNewListings(candidatesByCode);
         checkGroups(candidatesByCode);
+    }
+
+    public void checkGroups() {
+        checkGroups(onlineGroupQueryRepository.findCandidatesByOnlineCode());
     }
 
     private void readNewListings(Map<String, List<ItemCandidate>> candidatesByCode) {
@@ -89,7 +86,7 @@ public class OnlineProductService {
     }
 
     private void checkGroups(Map<String, List<ItemCandidate>> candidatesByCode) {
-        if (onlineGroupQueryRepository.findUncheckedGroups().isEmpty()) {
+        if (!onlineGroupQueryRepository.hasUncheckedGroups()) {
             return;
         }
         Map<Long, ItemCandidate> items = candidatesByCode.values().stream()
@@ -113,7 +110,7 @@ public class OnlineProductService {
             this.editor = editor;
             this.items = items;
             // 그사이 품목의 온라인 연결이 끊긴 묶음은 판단할 근거가 없다.
-            this.groups = onlineGroupQueryRepository.findUncheckedGroups().stream()
+            this.groups = onlineGroupQueryRepository.findUncheckedGroupsForUpdate().stream()
                     .filter(group -> items.containsKey(group.itemId()))
                     .toList();
             this.productsByItem = onlineGroupQueryRepository.findSizedProducts().stream()
@@ -128,7 +125,13 @@ public class OnlineProductService {
             groups.forEach(this::check);
             onlineGroupBulkRepository.markLinked(linkedGroupIds);
             waitingGroupIds.forEach(onlineGroupBulkRepository::markWaiting);
-            log.info("온라인 묶음 {}개를 확인했다: 상품에 연결 {}개", groups.size(), linkedGroupIds.size());
+            log.info(
+                    "온라인 묶음 {}개를 확인했다: 상품에 연결 {}개, 승인 대기 {}개",
+                    groups.size(),
+                    linkedGroupIds.size(),
+                    waitingGroupIds
+                            .getOrDefault(WaitingReason.NEEDS_APPROVAL, List.of())
+                            .size());
         }
 
         private void check(UncheckedGroup group) {
@@ -138,16 +141,11 @@ public class OnlineProductService {
                 linkedGroupIds.add(group.id());
                 return;
             }
-            Optional<WaitingReason> waitingReason = WaitingReason.of(
+            WaitingReason waitingReason = WaitingReason.of(
                     items.get(group.itemId()), group.name(), listings.getOrDefault(group.id(), List.of()));
-            if (waitingReason.isPresent()) {
-                waitingGroupIds
-                        .computeIfAbsent(waitingReason.get(), reason -> new ArrayList<>())
-                        .add(group.id());
-                return;
-            }
-            link(editor.saveOnlineProduct(sourceKeyOf(group.id()), toDetails(group)), group);
-            linkedGroupIds.add(group.id());
+            waitingGroupIds
+                    .computeIfAbsent(waitingReason, reason -> new ArrayList<>())
+                    .add(group.id());
         }
 
         // 온라인 가격은 한 개 값으로 비교하므로 묶음 수만 다른 상품에는 모두 연결한다.
@@ -169,17 +167,6 @@ public class OnlineProductService {
 
         private void link(long productId, UncheckedGroup group) {
             editor.link(productId, ProductSource.ONLINE, String.valueOf(group.id()), NO_GRADE);
-        }
-
-        private static ProductDetails toDetails(UncheckedGroup group) {
-            ListingName name = group.name();
-            return new ProductDetails(
-                    group.itemId(),
-                    name.displayName(),
-                    name.unit().label(name.amount()),
-                    name.amount(),
-                    name.unit(),
-                    1);
         }
     }
 }

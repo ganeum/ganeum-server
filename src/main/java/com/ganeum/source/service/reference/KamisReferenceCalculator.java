@@ -10,6 +10,7 @@ import com.ganeum.source.reference.ReferenceScope;
 import com.ganeum.source.reference.RegionAverage;
 import com.ganeum.source.reference.RegionAverage.SurveySample;
 import com.ganeum.source.reference.SurveyQuantity;
+import com.ganeum.source.repository.query.KamisItemQueryRepository;
 import com.ganeum.source.repository.query.KamisSampleQueryRepository;
 import com.ganeum.source.repository.query.KamisSampleQueryRepository.SurveyPrice;
 import com.ganeum.source.repository.query.LinkedProductQueryRepository;
@@ -33,6 +34,7 @@ class KamisReferenceCalculator implements ReferenceCalculator {
 
     private final LinkedProductQueryRepository linkedProductQueryRepository;
     private final KamisSampleQueryRepository kamisSampleQueryRepository;
+    private final KamisItemQueryRepository kamisItemQueryRepository;
     private final KamisItemPriceCalculator kamisItemPriceCalculator;
 
     @Override
@@ -63,7 +65,8 @@ class KamisReferenceCalculator implements ReferenceCalculator {
 
     @Override
     public List<ItemPrice> calculateItems(ReferenceScope scope) {
-        return kamisItemPriceCalculator.calculate(scope);
+        return kamisItemPriceCalculator.calculate(
+                kamisItemQueryRepository.findPricedByItem(scope), scope.from(), scope.to());
     }
 
     private Stream<ProductReference> calculate(

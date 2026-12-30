@@ -7,6 +7,7 @@ import com.ganeum.source.reference.ReferenceScope;
 import java.math.BigDecimal;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jooq.Records;
 import org.springframework.stereotype.Repository;
@@ -20,6 +21,14 @@ public class KamisItemQueryRepository {
     private final DSLContext dslContext;
 
     public List<KamisItemLink> findPricedByItem(ReferenceScope scope) {
+        return findLinks(scope, ITEM.JUDGE_SOURCE.eq(KAMIS));
+    }
+
+    public List<KamisItemLink> findTrendByItem(ReferenceScope scope) {
+        return findLinks(scope, ITEM.TREND_SOURCE.eq(KAMIS));
+    }
+
+    private List<KamisItemLink> findLinks(ReferenceScope scope, Condition usesKamis) {
         return dslContext
                 .select(
                         ITEM.ID,
@@ -31,7 +40,7 @@ public class KamisItemQueryRepository {
                 .join(ITEM)
                 .on(ITEM.ID.eq(ITEM_SOURCE_CODE.ITEM_ID))
                 .where(ITEM_SOURCE_CODE.SOURCE.eq(KAMIS), ITEM.RETIRED.isFalse())
-                .and(ITEM.JUDGE_SOURCE.eq(KAMIS))
+                .and(usesKamis)
                 .and(ITEM.KAMIS_PRODUCT_RULE.isNull())
                 .and(ScopeConditions.includes(scope, ITEM.ID))
                 .orderBy(ITEM.ID, ITEM_SOURCE_CODE.CODE)

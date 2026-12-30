@@ -1,0 +1,126 @@
+package com.ganeum.source.service.reference;
+
+import com.ganeum.catalog.ProductSource;
+import com.ganeum.source.reference.ProductReference;
+import com.ganeum.source.reference.ReferenceScope;
+import com.ganeum.source.repository.bulk.ReferenceBulkRepository;
+import com.ganeum.source.repository.query.ChamgagyeokSampleQueryRepository;
+import com.ganeum.source.service.PricesCollected;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.event.EventListener;
+import org.springframework.stereotype.Service;
+
+@Slf4j
+@Service
+public class ReferenceService {
+
+    private static final ZoneId KOREA = ZoneId.of("Asia/Seoul");
+
+    private final Map<ProductSource, ReferenceCalculator> calculators;
+    private final ReferenceBulkRepository referenceBulkRepository;
+    private final ChamgagyeokSampleQueryRepository chamgagyeokSampleQueryRepository;
+    private final Clock clock;
+    private final ReentrantLock calculating = new ReentrantLock();
+
+    ReferenceService(
+            List<ReferenceCalculator> calculators,
+            ReferenceBulkRepository referenceBulkRepository,
+            ChamgagyeokSampleQueryRepository chamgagyeokSampleQueryRepository,
+            Clock clock) {
+        this.calculators =
+                calculators.stream().collect(Collectors.toMap(ReferenceCalculator::source, Function.identity()));
+        this.referenceBulkRepository = referenceBulkRepository;
+        this.chamgagyeokSampleQueryRepository = chamgagyeokSampleQueryRepository;
+        this.clock = clock;
+    }
+
+    @EventListener
+    void recalculateAfterCollection(PricesCollected collected) {
+        LocalDate from = collected.params().from();
+        LocalDate to = collected.params().to();
+        switch (collected.source()) {
+            case KAMIS_RETAIL -> recalculate(ProductSource.KAMIS, from, to);
+            case CHAMGAGYEOK_PRICE -> recalculate(ProductSource.CHAMGAGYEOK, from, to);
+            case ONLINE_PRICE -> recalculate(ProductSource.ONLINE, from, to);
+            case CHAMGAGYEOK_CSV ->
+                chamgagyeokSampleQueryRepository
+                        .findPeriod(collected.fetchId())
+                        .ifPresent(period -> recalculate(ProductSource.CHAMGAGYEOK, period.from(), period.to()));
+            case CHAMGAGYEOK_GOOD, CHAMGAGYEOK_STORE, KOSIS_INDEX -> {}
+        }
+    }
+
+    public void recalculate(ProductSource source, LocalDate from, LocalDate to) {
+        ReferenceCalculator calculator = calculators.get(source);
+        ReferenceScope scope = calculator.widen(ReferenceScope.ofEveryItem(from, to));
+        Optional<LocalDate> uncalculatedDate = findUncalculatedDate(calculator);
+        if (uncalculatedDate.isPresent()) {
+            scope = scope.widen(uncalculatedDate.get(), today());
+        }
+        calculate(calculator, scope);
+    }
+
+    public void recalculateChangedItems(ProductSource source, Set<Long> itemIds) {
+        if (itemIds.isEmpty()) {
+            return;
+        }
+        ReferenceCalculator calculator = calculators.get(source);
+        try {
+            Optional<LocalDate> uncalculatedDate = findUncalculatedDate(calculator);
+            if (uncalculatedDate.isPresent()) {
+                calculate(calculator, ReferenceScope.ofEveryItem(uncalculatedDate.get(), today()));
+                return;
+            }
+            findFirstDate(calculator)
+                    .ifPresent(firstDate -> calculate(calculator, ReferenceScope.ofItems(itemIds, firstDate, today())));
+        } catch (RuntimeException exception) {
+            log.error("바뀐 품목의 기준가를 계산하지 못했다: source={}, itemIds={}", source, itemIds, exception);
+        }
+    }
+
+    private Optional<LocalDate> findUncalculatedDate(ReferenceCalculator calculator) {
+        return calculator
+                .findEarliestDate()
+                .filter(earliestDate -> !referenceBulkRepository.hasReferenceAt(calculator.source(), earliestDate));
+    }
+
+    private Optional<LocalDate> findFirstDate(ReferenceCalculator calculator) {
+        return Stream.of(
+                        calculator.findEarliestDate(),
+                        referenceBulkRepository.findFirstReferenceDate(calculator.source()))
+                .flatMap(Optional::stream)
+                .min(Comparator.naturalOrder());
+    }
+
+    private void calculate(ReferenceCalculator calculator, ReferenceScope scope) {
+        calculating.lock();
+        try {
+            int savedCount = 0;
+            for (ReferenceScope month : scope.splitByMonth()) {
+                List<ProductReference> references = calculator.calculateProducts(month);
+                referenceBulkRepository.replaceProductReferences(
+                        calculator.source(), month, references, clock.instant());
+                savedCount += references.size();
+            }
+            log.info("{} 기준가를 계산했다: {}~{}, {}건", calculator.source(), scope.from(), scope.to(), savedCount);
+        } finally {
+            calculating.unlock();
+        }
+    }
+
+    private LocalDate today() {
+        return LocalDate.now(clock.withZone(KOREA));
+    }
+}

@@ -4,6 +4,7 @@ import static com.ganeum.global.jooq.Tables.ITEM_SOURCE_CODE;
 import static com.ganeum.global.jooq.Tables.ONLINE_GROUP;
 import static com.ganeum.global.jooq.Tables.ONLINE_LISTING;
 import static com.ganeum.global.jooq.Tables.PRODUCT;
+import static com.ganeum.global.jooq.Tables.PRODUCT_REFERENCE;
 import static com.ganeum.global.jooq.Tables.PRODUCT_SOURCE_CODE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -493,6 +494,23 @@ class AdminOnlineGroupApiTest extends IntegrationTestSupport {
                 .isZero();
     }
 
+    @Test
+    @DisplayName("승인하면 다음 수집을 기다리지 않고 기준가가 생기고, 되돌리면 없어진다")
+    void referencesFollowLinks() throws Exception {
+        // when: 승인한다
+        long groupId = approveClearGroup();
+
+        // then
+        assertThat(onlinePrices()).containsExactly(1200);
+
+        // when: 되돌린다
+        ResultActions response = send(post(GROUPS + "/" + groupId + "/reopen"));
+
+        // then
+        response.andExpect(status().isNoContent());
+        assertThat(onlinePrices()).isEmpty();
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"", "/1", "/linked", "/linked/1"})
     @DisplayName("관리자가 아닌 회원은 403이다")
@@ -538,6 +556,14 @@ class AdminOnlineGroupApiTest extends IntegrationTestSupport {
     private void saveListing(long pi, String name, int price) {
         onlinePriceBulkRepository.addPrices(
                 1L, PRICE_DATE, List.of(new ListingPrice(pi, name, price, price, List.of(RAMEN_CODE))));
+    }
+
+    private List<Integer> onlinePrices() {
+        return dslContext
+                .select(PRODUCT_REFERENCE.PRICE)
+                .from(PRODUCT_REFERENCE)
+                .where(PRODUCT_REFERENCE.SOURCE.eq("ONLINE"))
+                .fetch(PRODUCT_REFERENCE.PRICE);
     }
 
     private long groupId(String name) {

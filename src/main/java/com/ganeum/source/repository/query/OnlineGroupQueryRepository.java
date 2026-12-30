@@ -203,6 +203,14 @@ public class OnlineGroupQueryRepository {
                 .fetchOptional(Records.mapping(WaitingGroup::new));
     }
 
+    public Optional<Long> findItemId(long groupId) {
+        return dslContext
+                .select(ONLINE_GROUP.ITEM_ID)
+                .from(ONLINE_GROUP)
+                .where(ONLINE_GROUP.ID.eq(groupId))
+                .fetchOptional(ONLINE_GROUP.ITEM_ID);
+    }
+
     public Optional<String> findStatus(long groupId) {
         return dslContext
                 .select(ONLINE_GROUP.STATUS)

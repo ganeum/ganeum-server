@@ -23,6 +23,15 @@ public class ItemReferenceQueryRepository {
 
     private final DSLContext dslContext;
 
+    public Optional<ProductSource> findJudgeSource(long itemId) {
+        return dslContext
+                .select(ITEM.JUDGE_SOURCE)
+                .from(ITEM)
+                .where(ITEM.ID.eq(itemId), ITEM.RETIRED.isFalse())
+                .fetchOptional(ITEM.JUDGE_SOURCE)
+                .map(ProductSource::valueOf);
+    }
+
     public PricedItem findPricedItem(long itemId) {
         return dslContext
                 .select(

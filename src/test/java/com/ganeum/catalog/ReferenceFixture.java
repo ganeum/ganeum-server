@@ -3,6 +3,7 @@ package com.ganeum.catalog;
 import static com.ganeum.global.jooq.Tables.CATALOG_VERSION;
 import static com.ganeum.global.jooq.Tables.ITEM_REFERENCE;
 import static com.ganeum.global.jooq.Tables.ITEM_TREND_POINT;
+import static com.ganeum.global.jooq.Tables.PRODUCT_REFERENCE;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -22,6 +23,48 @@ public final class ReferenceFixture {
                 .set(CATALOG_VERSION.ITEM_COUNT, 235)
                 .set(CATALOG_VERSION.PRODUCT_COUNT, 587)
                 .set(CATALOG_VERSION.CREATED_AT, COMPUTED_AT)
+                .execute();
+    }
+
+    public static void saveStoreReference(
+            DSLContext dslContext, long productId, LocalDate asOf, int price, String unitPrice, int storeCount) {
+        saveProductReference(
+                dslContext, productId, ProductSource.CHAMGAGYEOK, asOf, price, unitPrice, "STORES", storeCount);
+    }
+
+    public static void saveOnlineReference(
+            DSLContext dslContext, long productId, LocalDate asOf, int price, String unitPrice, int postCount) {
+        saveProductReference(dslContext, productId, ProductSource.ONLINE, asOf, price, unitPrice, "POSTS", postCount);
+    }
+
+    public static void saveProductReference(
+            DSLContext dslContext,
+            long productId,
+            ProductSource source,
+            LocalDate asOf,
+            int price,
+            String unitPrice,
+            String sampleKind,
+            int sampleCount) {
+        BigDecimal savedUnitPrice = null;
+        if (unitPrice != null) {
+            savedUnitPrice = new BigDecimal(unitPrice);
+        }
+        dslContext
+                .insertInto(PRODUCT_REFERENCE)
+                .set(PRODUCT_REFERENCE.PRODUCT_ID, productId)
+                .set(PRODUCT_REFERENCE.SOURCE, source.name())
+                .set(PRODUCT_REFERENCE.REGION_CODE, "NATIONAL")
+                .set(PRODUCT_REFERENCE.AS_OF, asOf)
+                .set(PRODUCT_REFERENCE.BASIS_KIND, "MEDIAN")
+                .set(PRODUCT_REFERENCE.PRICE, price)
+                .set(PRODUCT_REFERENCE.UNIT_PRICE, savedUnitPrice)
+                .set(PRODUCT_REFERENCE.MIN_PRICE, price - 100)
+                .set(PRODUCT_REFERENCE.MAX_PRICE, price + 100)
+                .set(PRODUCT_REFERENCE.SAMPLE_KIND, sampleKind)
+                .set(PRODUCT_REFERENCE.SAMPLE_COUNT, sampleCount)
+                .set(PRODUCT_REFERENCE.FEW_SAMPLES, sampleCount < 30)
+                .set(PRODUCT_REFERENCE.COMPUTED_AT, COMPUTED_AT)
                 .execute();
     }
 

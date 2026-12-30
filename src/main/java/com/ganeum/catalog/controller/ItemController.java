@@ -2,9 +2,12 @@ package com.ganeum.catalog.controller;
 
 import com.ganeum.catalog.dto.ItemDetailResponse;
 import com.ganeum.catalog.dto.ItemListResponse;
+import com.ganeum.catalog.dto.ProductListResponse;
+import com.ganeum.catalog.dto.ProductSort;
 import com.ganeum.catalog.service.CatalogVersionService;
 import com.ganeum.catalog.service.ItemDetailService;
 import com.ganeum.catalog.service.ItemService;
+import com.ganeum.catalog.service.ProductPriceService;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
@@ -22,6 +25,7 @@ public class ItemController {
 
     private final ItemService itemService;
     private final ItemDetailService itemDetailService;
+    private final ProductPriceService productPriceService;
     private final CatalogVersionService catalogVersionService;
 
     // limit 최대 300: 사용 중인 품목 232개를 한번에 받을수 있게
@@ -41,5 +45,16 @@ public class ItemController {
         return ResponseEntity.ok()
                 .header(CatalogVersionService.HEADER, catalogVersionService.currentVersion())
                 .body(itemDetailService.getItem(itemId, size));
+    }
+
+    @GetMapping("/{itemId}/products")
+    public ResponseEntity<ProductListResponse> getProducts(
+            @PathVariable long itemId,
+            @RequestParam(defaultValue = "STORES") ProductSort sort,
+            @RequestParam(required = false) String cursor,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int limit) {
+        return ResponseEntity.ok()
+                .header(CatalogVersionService.HEADER, catalogVersionService.currentVersion())
+                .body(productPriceService.getProducts(itemId, sort, cursor, limit));
     }
 }

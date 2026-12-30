@@ -4,11 +4,13 @@ import static com.ganeum.global.jooq.Tables.ITEM;
 import static com.ganeum.global.jooq.Tables.ITEM_SOURCE_CODE;
 import static com.ganeum.global.jooq.Tables.KAMIS_PRICE;
 import static com.ganeum.global.jooq.Tables.PRODUCT;
+import static com.ganeum.global.jooq.Tables.PRODUCT_SOURCE_CODE;
 
 import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.jooq.DSLContext;
 import org.jooq.Records;
@@ -54,6 +56,14 @@ public class KamisProductQueryRepository {
                 .fetch(Records.mapping(KamisVariety::new));
     }
 
+    public Set<LinkedVariety> findLinkedVarieties() {
+        return dslContext
+                .select(PRODUCT_SOURCE_CODE.CODE, PRODUCT_SOURCE_CODE.GRADE)
+                .from(PRODUCT_SOURCE_CODE)
+                .where(PRODUCT_SOURCE_CODE.SOURCE.eq(KAMIS))
+                .fetchSet(Records.mapping(LinkedVariety::new));
+    }
+
     public Map<String, Long> findProductIdsBySourceKey(String sourceKeyPrefix) {
         return dslContext
                 .select(PRODUCT.SOURCE_KEY, PRODUCT.ID)
@@ -64,6 +74,8 @@ public class KamisProductQueryRepository {
 
     /** @param code 부류-품목(500-4301) 또는 부류-품목-품종(600-611-03) */
     public record KamisItemCode(long itemId, String itemName, String rule, String code, String excludedVarieties) {}
+
+    public record LinkedVariety(String code, String grade) {}
 
     public record KamisVariety(
             String categoryCode,

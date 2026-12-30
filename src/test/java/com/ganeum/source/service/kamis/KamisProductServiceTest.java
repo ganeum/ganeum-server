@@ -28,6 +28,7 @@ class KamisProductServiceTest extends IntegrationTestSupport {
     static final long ANCHOVY = 71L;
     static final long CABBAGE = 1L;
     static final long SIRLOIN_PRODUCT = 539L;
+    static final long FROZEN_SQUID_PRODUCT = 572L;
 
     @Autowired
     KamisProductService kamisProductService;
@@ -83,6 +84,29 @@ class KamisProductServiceTest extends IntegrationTestSupport {
         assertThat(product.getName()).isEqualTo("생물 오징어 (연근해·대)");
         assertThat(product.getSpecLabel()).isEqualTo("1마리");
         assertThat(linkedCodes(product.getId())).containsExactly("600-619-03 大");
+    }
+
+    @Test
+    @DisplayName("KAMIS가 품종 이름을 바꿔도 코드와 등급이 같으면 상품을 다시 만들지 않는다")
+    void keepsProductOfRenamedVariety() {
+        // given
+        dslContext
+                .insertInto(PRODUCT_SOURCE_CODE)
+                .set(PRODUCT_SOURCE_CODE.PRODUCT_ID, FROZEN_SQUID_PRODUCT)
+                .set(PRODUCT_SOURCE_CODE.SOURCE, "KAMIS")
+                .set(PRODUCT_SOURCE_CODE.CODE, "600-619-04")
+                .set(PRODUCT_SOURCE_CODE.GRADE, "大")
+                .execute();
+        savePrice("600", "619", "04", "국산 연근해(냉동)", "大", 1, "마리");
+        int productCount = dslContext.fetchCount(PRODUCT);
+
+        // when
+        kamisProductService.createProducts();
+
+        // then
+        assertThat(dslContext.fetchCount(PRODUCT)).isEqualTo(productCount);
+        assertThat(linkedCodes(FROZEN_SQUID_PRODUCT)).containsExactly("600-619-04 大");
+        assertThat(dslContext.fetchCount(CATALOG_VERSION)).isZero();
     }
 
     @Test

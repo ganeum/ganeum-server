@@ -8,11 +8,14 @@ import com.ganeum.source.entity.FetchSource;
 import com.ganeum.source.repository.query.KamisProductQueryRepository;
 import com.ganeum.source.repository.query.KamisProductQueryRepository.KamisItemCode;
 import com.ganeum.source.repository.query.KamisProductQueryRepository.KamisVariety;
+import com.ganeum.source.repository.query.KamisProductQueryRepository.LinkedVariety;
 import com.ganeum.source.service.SourceCollected;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
@@ -47,10 +50,16 @@ public class KamisProductService {
                 .distinct()
                 .toList();
         Map<String, Long> productIds = kamisProductQueryRepository.findProductIdsBySourceKey(SOURCE_KEY_PREFIX);
+        Set<LinkedVariety> linkedVarieties = new HashSet<>(kamisProductQueryRepository.findLinkedVarieties());
         for (KamisVariety variety : kamisProductQueryRepository.findVarieties(kamisItemCodes)) {
-            itemCodes.stream()
-                    .filter(itemCode -> includes(itemCode, variety))
-                    .forEach(itemCode -> save(editor, productIds, itemCode, variety));
+            // KAMIS가 코드는 두고 품종 이름만 바꿀 때가 있어서, 이름으로 찾으면 같은 상품이 또 생긴다.
+            if (linkedVarieties.contains(new LinkedVariety(codeOf(variety), gradeOf(variety)))) {
+                continue;
+            }
+            itemCodes.stream().filter(itemCode -> includes(itemCode, variety)).forEach(itemCode -> {
+                save(editor, productIds, itemCode, variety);
+                linkedVarieties.add(new LinkedVariety(codeOf(variety), gradeOf(variety)));
+            });
         }
     }
 

@@ -15,4 +15,8 @@ public record ItemUpdateRequest(
         name = RequestText.strip(name);
         iconKey = RequestText.strip(iconKey);
     }
+
+    public boolean changesPricing() {
+        return compare != null || trendSource != null || retired != null;
+    }
 }

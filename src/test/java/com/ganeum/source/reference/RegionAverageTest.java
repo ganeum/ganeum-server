@@ -49,6 +49,22 @@ class RegionAverageTest {
     }
 
     @Test
+    @DisplayName("중품은 상품 등급을 조사하지 않은 지역에서만 쓴다")
+    void usesLowerGradeOnlyWhenAlone() {
+        // given
+        List<SurveySample> samples =
+                List.of(market("1101", "A", 3000), lowerGrade("1101", "A", 2000), lowerGrade("2601", "B", 2500));
+
+        // when
+        Map<Region, RegionAverage> averages = averageByRegion(samples);
+
+        // then
+        assertAverage(averages.get(Region.NATIONAL), SampleKind.MARKETS, "3000", 3000, 3000, 1);
+        assertAverage(averages.get(Region.SEOUL), SampleKind.MARKETS, "3000", 3000, 3000, 1);
+        assertAverage(averages.get(Region.ULSAN), SampleKind.MARKETS, "2500", 2500, 2500, 1);
+    }
+
+    @Test
     @DisplayName("시장 가격이 없는 축산물은 KAMIS가 낸 전국 평균을 쓰고, 조사한 지역 수를 표본으로 센다")
     void usesPublishedAverageForLivestock() {
         // given
@@ -78,7 +94,11 @@ class RegionAverageTest {
     }
 
     private static SurveySample market(String kamisRegionCode, String marketCode, int price) {
-        return new SurveySample(kamisRegionCode, marketCode, BigDecimal.valueOf(price));
+        return new SurveySample(kamisRegionCode, marketCode, BigDecimal.valueOf(price), false);
+    }
+
+    private static SurveySample lowerGrade(String kamisRegionCode, String marketCode, int price) {
+        return new SurveySample(kamisRegionCode, marketCode, BigDecimal.valueOf(price), true);
     }
 
     private static SurveySample region(String kamisRegionCode, int price) {

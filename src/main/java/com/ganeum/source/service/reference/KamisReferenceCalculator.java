@@ -3,6 +3,7 @@ package com.ganeum.source.service.reference;
 import com.ganeum.catalog.ProductSource;
 import com.ganeum.catalog.Quantity;
 import com.ganeum.source.reference.BasisKind;
+import com.ganeum.source.reference.ItemPrice;
 import com.ganeum.source.reference.ProductReference;
 import com.ganeum.source.reference.ProductReference.ReferenceKey;
 import com.ganeum.source.reference.ReferenceScope;
@@ -32,6 +33,7 @@ class KamisReferenceCalculator implements ReferenceCalculator {
 
     private final LinkedProductQueryRepository linkedProductQueryRepository;
     private final KamisSampleQueryRepository kamisSampleQueryRepository;
+    private final KamisItemPriceCalculator kamisItemPriceCalculator;
 
     @Override
     public ProductSource source() {
@@ -59,6 +61,11 @@ class KamisReferenceCalculator implements ReferenceCalculator {
                 .toList();
     }
 
+    @Override
+    public List<ItemPrice> calculateItems(ReferenceScope scope) {
+        return kamisItemPriceCalculator.calculate(scope);
+    }
+
     private Stream<ProductReference> calculate(
             List<LinkedProduct> links, Map<LinkKey, List<SurveyPrice>> pricesByLink) {
         return links.stream()
@@ -73,8 +80,8 @@ class KamisReferenceCalculator implements ReferenceCalculator {
         SurveyPrice surveyed = prices.getFirst();
         Optional<Quantity> size = SurveyQuantity.of(surveyed.unitSize(), surveyed.unit());
         List<SurveySample> samples = prices.stream()
-                .map(price ->
-                        new SurveySample(price.regionCode(), price.marketCode(), BigDecimal.valueOf(price.price())))
+                .map(price -> new SurveySample(
+                        price.regionCode(), price.marketCode(), BigDecimal.valueOf(price.price()), false))
                 .toList();
         return RegionAverage.of(samples).stream()
                 .map(average -> ProductReference.of(

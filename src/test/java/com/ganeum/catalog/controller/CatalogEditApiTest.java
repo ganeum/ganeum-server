@@ -28,6 +28,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -283,19 +284,35 @@ class CatalogEditApiTest extends IntegrationTestSupport {
         assertThat(changes()).extracting(CatalogChangeRecord::getAction).containsExactly("CREATE", "UPDATE");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"A", "9903", "500-9903-", "500-9903-2", "500_9903"})
+    @DisplayName("KAMIS 코드의 형식이 틀리면 400이다")
+    void rejectsMalformedKamisCode(String code) throws Exception {
+        // when
+        ResultActions response = send(post(EGG + "/source-codes"), """
+                {"source": "KAMIS", "code": "%s"}
+                """.formatted(code));
+
+        // then
+        response.andExpect(status().isBadRequest());
+    }
+
     @Test
     @DisplayName("한 품목에 같은 원천 코드를 두 번 넣거나, 다른 코드와 같게 바꾸면 409다")
     void rejectsDuplicateSourceCode() throws Exception {
         // given
-        send(post(EGG + "/source-codes"), "{\"source\": \"KAMIS\", \"code\": \"A\"}")
+        send(post(EGG + "/source-codes"), "{\"source\": \"KAMIS\", \"code\": \"500-9903-21\"}")
                 .andExpect(status().isCreated());
-        ResultActions secondCode = send(post(EGG + "/source-codes"), "{\"source\": \"KAMIS\", \"code\": \"B\"}");
+        ResultActions secondCode =
+                send(post(EGG + "/source-codes"), "{\"source\": \"KAMIS\", \"code\": \"500-9903-23\"}");
         int secondCodeId =
                 JsonPath.read(secondCode.andReturn().getResponse().getContentAsString(), "$.data.sourceCodes[1].id");
 
         // when
-        ResultActions addResponse = send(post(EGG + "/source-codes"), "{\"source\": \"KAMIS\", \"code\": \"A\"}");
-        ResultActions updateResponse = send(patch(EGG + "/source-codes/" + secondCodeId), "{\"code\": \"A\"}");
+        ResultActions addResponse =
+                send(post(EGG + "/source-codes"), "{\"source\": \"KAMIS\", \"code\": \"500-9903-21\"}");
+        ResultActions updateResponse =
+                send(patch(EGG + "/source-codes/" + secondCodeId), "{\"code\": \"500-9903-21\"}");
 
         // then
         addResponse.andExpect(status().isConflict());

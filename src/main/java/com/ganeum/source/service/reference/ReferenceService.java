@@ -1,6 +1,8 @@
 package com.ganeum.source.service.reference;
 
+import com.ganeum.catalog.ItemPricingChanged;
 import com.ganeum.catalog.ProductSource;
+import com.ganeum.source.reference.ItemPrice;
 import com.ganeum.source.reference.ProductReference;
 import com.ganeum.source.reference.ReferenceScope;
 import com.ganeum.source.repository.bulk.ReferenceBulkRepository;
@@ -21,6 +23,7 @@ import java.util.stream.Stream;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 @Slf4j
 @Service
@@ -60,6 +63,11 @@ public class ReferenceService {
                         .ifPresent(period -> recalculate(ProductSource.CHAMGAGYEOK, period.from(), period.to()));
             case CHAMGAGYEOK_GOOD, CHAMGAGYEOK_STORE, KOSIS_INDEX -> {}
         }
+    }
+
+    @TransactionalEventListener
+    void recalculateAfterItemChange(ItemPricingChanged changed) {
+        calculators.keySet().forEach(source -> recalculateChangedItems(source, Set.of(changed.itemId())));
     }
 
     public void recalculate(ProductSource source, LocalDate from, LocalDate to) {
@@ -110,9 +118,9 @@ public class ReferenceService {
             int savedCount = 0;
             for (ReferenceScope month : scope.splitByMonth()) {
                 List<ProductReference> references = calculator.calculateProducts(month);
-                referenceBulkRepository.replaceProductReferences(
-                        calculator.source(), month, references, clock.instant());
-                savedCount += references.size();
+                List<ItemPrice> itemPrices = calculator.calculateItems(month);
+                referenceBulkRepository.replace(calculator.source(), month, references, itemPrices, clock.instant());
+                savedCount += references.size() + itemPrices.size();
             }
             log.info("{} 기준가를 계산했다: {}~{}, {}건", calculator.source(), scope.from(), scope.to(), savedCount);
         } finally {

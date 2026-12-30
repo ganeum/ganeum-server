@@ -1,6 +1,7 @@
 package com.ganeum.source.service.reference;
 
 import com.ganeum.catalog.ProductSource;
+import com.ganeum.source.reference.ItemPrice;
 import com.ganeum.source.reference.ProductReference;
 import com.ganeum.source.reference.ReferenceScope;
 import java.time.LocalDate;
@@ -18,4 +19,8 @@ interface ReferenceCalculator {
     }
 
     List<ProductReference> calculateProducts(ReferenceScope scope);
+
+    default List<ItemPrice> calculateItems(ReferenceScope scope) {
+        return List.of();
+    }
 }

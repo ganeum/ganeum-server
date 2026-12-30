@@ -68,10 +68,20 @@ public record RegionAverage(Region region, SampleKind sampleKind, PriceSummary p
             SampleKind sampleKind,
             List<SurveySample> samples,
             Function<SurveySample, String> sampleKey) {
+        List<SurveySample> usedSamples = withoutLowerGrade(samples);
         return new RegionAverage(
                 region,
                 sampleKind,
-                PriceSummary.averageOf(pricesOf(samples)).withCount(countDistinct(samples, sampleKey)));
+                PriceSummary.averageOf(pricesOf(usedSamples)).withCount(countDistinct(usedSamples, sampleKey)));
+    }
+
+    private static List<SurveySample> withoutLowerGrade(List<SurveySample> samples) {
+        List<SurveySample> usualGradeSamples =
+                samples.stream().filter(sample -> !sample.lowerGrade()).toList();
+        if (usualGradeSamples.isEmpty()) {
+            return samples;
+        }
+        return usualGradeSamples;
     }
 
     private static Map<Region, List<SurveySample>> groupByRegion(List<SurveySample> samples) {
@@ -88,7 +98,7 @@ public record RegionAverage(Region region, SampleKind sampleKind, PriceSummary p
         return (int) samples.stream().map(sampleKey).distinct().count();
     }
 
-    public record SurveySample(String kamisRegionCode, String marketCode, BigDecimal price) {
+    public record SurveySample(String kamisRegionCode, String marketCode, BigDecimal price, boolean lowerGrade) {
 
         Optional<Region> region() {
             return KamisRegion.toRegion(kamisRegionCode);

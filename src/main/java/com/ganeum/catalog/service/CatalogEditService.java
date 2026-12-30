@@ -1,5 +1,6 @@
 package com.ganeum.catalog.service;
 
+import com.ganeum.catalog.ItemPricingChanged;
 import com.ganeum.catalog.dto.AdminCategoryResponse;
 import com.ganeum.catalog.dto.AdminItemResponse;
 import com.ganeum.catalog.dto.CategoryCreateRequest;
@@ -14,6 +15,7 @@ import com.ganeum.catalog.entity.CatalogTargetType;
 import com.ganeum.catalog.entity.Category;
 import com.ganeum.catalog.entity.Item;
 import com.ganeum.catalog.entity.ItemAlias;
+import com.ganeum.catalog.entity.ItemSource;
 import com.ganeum.catalog.entity.ItemSourceCode;
 import com.ganeum.catalog.repository.command.CategoryRepository;
 import com.ganeum.catalog.repository.command.ItemAliasRepository;
@@ -24,6 +26,7 @@ import com.ganeum.global.error.ApiException;
 import com.ganeum.global.error.ErrorCode;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,6 +41,7 @@ public class CatalogEditService {
     private final ItemSourceCodeRepository itemSourceCodeRepository;
     private final AdminItemQueryRepository adminItemQueryRepository;
     private final CatalogChangeRecorder catalogChangeRecorder;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional(readOnly = true)
     public AdminItemResponse getItem(long itemId) {
@@ -103,6 +107,9 @@ public class CatalogEditService {
         Optional.ofNullable(request.trendSource()).ifPresent(item::changeTrendSource);
         Optional.ofNullable(request.retired()).ifPresent(item::changeRetired);
         catalogChangeRecorder.recordUpdate(adminId, CatalogTargetType.ITEM, itemId, beforeValue, item);
+        if (request.changesPricing()) {
+            eventPublisher.publishEvent(new ItemPricingChanged(itemId));
+        }
         return getItem(itemId);
     }
 
@@ -131,6 +138,7 @@ public class CatalogEditService {
     public AdminItemResponse addSourceCode(long adminId, long itemId, ItemSourceCodeCreateRequest request) {
         catalogLock.acquire();
         requireItem(itemId);
+        requireValidCode(request.source(), request.code());
         if (itemSourceCodeRepository
                 .findByItemIdAndSourceAndCode(itemId, request.source(), request.code())
                 .isPresent()) {
@@ -139,6 +147,7 @@ public class CatalogEditService {
         ItemSourceCode sourceCode = itemSourceCodeRepository.save(ItemSourceCode.create(
                 itemId, request.source(), request.code(), request.note(), request.excludedVarieties()));
         catalogChangeRecorder.recordCreate(adminId, CatalogTargetType.ITEM_SOURCE_CODE, sourceCode.getId(), sourceCode);
+        eventPublisher.publishEvent(new ItemPricingChanged(itemId));
         return getItem(itemId);
     }
 
@@ -150,6 +159,7 @@ public class CatalogEditService {
                 .findByIdAndItemId(sourceCodeId, itemId)
                 .orElseThrow(CatalogEditService::notFound);
         if (request.code() != null) {
+            requireValidCode(sourceCode.getSource(), request.code());
             itemSourceCodeRepository
                     .findByItemIdAndSourceAndCode(itemId, sourceCode.getSource(), request.code())
                     .filter(sameCode -> !sameCode.getId().equals(sourceCodeId))
@@ -163,6 +173,7 @@ public class CatalogEditService {
         Optional.ofNullable(request.excludedVarieties()).ifPresent(sourceCode::changeExcludedVarieties);
         catalogChangeRecorder.recordUpdate(
                 adminId, CatalogTargetType.ITEM_SOURCE_CODE, sourceCodeId, beforeValue, sourceCode);
+        eventPublisher.publishEvent(new ItemPricingChanged(itemId));
         return getItem(itemId);
     }
 
@@ -178,6 +189,12 @@ public class CatalogEditService {
     private void requireItem(long itemId) {
         if (!itemRepository.existsById(itemId)) {
             throw notFound();
+        }
+    }
+
+    private static void requireValidCode(ItemSource source, String code) {
+        if (!source.isValidCode(code)) {
+            throw new ApiException(ErrorCode.VALIDATION, "KAMIS 코드는 200-211이나 200-211-02처럼 적어 주세요.");
         }
     }
 

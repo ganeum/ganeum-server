@@ -47,7 +47,7 @@ public class CollectionService {
     // @Transactional을 붙이면 실패할 때 이미 받은 값까지 사라진다.
     public long collect(FetchSource source, FetchParams params) {
         FetchProgress progress = new FetchProgress(sourceFetchService.start(source, params));
-        run(source, progress, started -> collectors.get(source).collect(params, started));
+        run(source, params, progress, started -> collectors.get(source).collect(params, started));
         return progress.getFetchId();
     }
 
@@ -62,7 +62,7 @@ public class CollectionService {
                 log.info("이미 수집하고 있어서 건너뛴다: source={}", source);
                 return;
             }
-            if (!run(source, progress, started -> collector.collect(params, started))) {
+            if (!run(source, params, progress, started -> collector.collect(params, started))) {
                 return;
             }
         }
@@ -88,15 +88,16 @@ public class CollectionService {
 
     public long collectInBackground(FetchSource source, FetchParams params, Consumer<FetchProgress> collecting) {
         FetchProgress progress = new FetchProgress(sourceFetchService.start(source, params));
-        applicationTaskExecutor.execute(() -> run(source, progress, collecting));
+        applicationTaskExecutor.execute(() -> run(source, params, progress, collecting));
         return progress.getFetchId();
     }
 
-    private boolean run(FetchSource source, FetchProgress progress, Consumer<FetchProgress> collecting) {
+    private boolean run(
+            FetchSource source, FetchParams params, FetchProgress progress, Consumer<FetchProgress> collecting) {
         try {
             collecting.accept(progress);
             sourceFetchService.succeed(progress);
-            publishCollected(source);
+            publishCollected(source, params, progress.getFetchId());
             return true;
         } catch (RuntimeException exception) {
             log.error("수집 실패: source={}, fetchId={}", source, progress.getFetchId(), exception);
@@ -105,12 +106,17 @@ public class CollectionService {
         }
     }
 
-    // 상품을 만들지 못해도 원본은 이미 받았으므로 회차를 실패로 바꾸지 않는다.
-    private void publishCollected(FetchSource source) {
+    // 상품이나 기준가를 만들지 못해도 원본은 이미 받았으므로 회차를 실패로 바꾸지 않는다.
+    private void publishCollected(FetchSource source, FetchParams params, long fetchId) {
+        publishSafely(new SourceCollected(source));
+        publishSafely(new PricesCollected(source, fetchId, params));
+    }
+
+    private void publishSafely(Object event) {
         try {
-            eventPublisher.publishEvent(new SourceCollected(source));
+            eventPublisher.publishEvent(event);
         } catch (RuntimeException exception) {
-            log.error("수집한 원본으로 상품을 만들지 못했다: source={}", source, exception);
+            log.error("수집한 뒤의 처리를 끝내지 못했다: {}", event, exception);
         }
     }
 

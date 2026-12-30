@@ -1,0 +1,21 @@
+package com.ganeum.source.service.reference;
+
+import com.ganeum.catalog.ProductSource;
+import com.ganeum.source.reference.ProductReference;
+import com.ganeum.source.reference.ReferenceScope;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+
+interface ReferenceCalculator {
+
+    ProductSource source();
+
+    Optional<LocalDate> findEarliestDate();
+
+    default ReferenceScope widen(ReferenceScope changed) {
+        return changed;
+    }
+
+    List<ProductReference> calculateProducts(ReferenceScope scope);
+}

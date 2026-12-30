@@ -15,6 +15,7 @@ import com.ganeum.source.repository.query.SourceItemQueryRepository;
 import com.ganeum.source.repository.query.SourceItemQueryRepository.SourceItem;
 import com.ganeum.source.service.SourceCollected;
 import com.ganeum.source.service.online.OnlineGroupService;
+import com.ganeum.source.service.reference.ReferenceService;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -47,6 +48,7 @@ public class ChamgagyeokProductService {
     private final SourceItemQueryRepository sourceItemQueryRepository;
     private final OnlineGroupBulkRepository onlineGroupBulkRepository;
     private final OnlineGroupService onlineGroupService;
+    private final ReferenceService referenceService;
     private final ProductRegistry productRegistry;
 
     @EventListener
@@ -57,16 +59,17 @@ public class ChamgagyeokProductService {
     }
 
     public void syncProducts() {
-        productRegistry.change(this::syncProducts);
+        Set<Long> changedItemIds = new TreeSet<>();
+        productRegistry.change(editor -> syncProducts(editor, changedItemIds));
+        referenceService.recalculateChangedItems(ProductSource.CHAMGAGYEOK, changedItemIds);
         // 다음 온라인 수집까지 미루면 승인할 묶음이 하루 동안 목록에서 사라진다.
         onlineGroupService.checkGroups();
     }
 
-    private void syncProducts(ProductEditor editor) {
+    private void syncProducts(ProductEditor editor, Set<Long> changedItemIds) {
         List<ListedProduct> listedProducts = chamgagyeokQueryRepository.findListedProducts();
         Map<String, List<SourceItem>> itemsByCode = sourceItemQueryRepository.findItemsByChamgagyeokCode();
         Set<String> savedSourceKeys = new HashSet<>();
-        Set<Long> changedItemIds = new TreeSet<>();
         for (ListedProduct listedProduct : listedProducts) {
             Optional<SourceItem> item = findItem(listedProduct, itemsByCode);
             Optional<ProductDetails> details = item.flatMap(foundItem -> toDetails(listedProduct, foundItem));

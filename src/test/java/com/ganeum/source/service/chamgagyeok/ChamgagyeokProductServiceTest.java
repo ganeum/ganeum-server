@@ -4,15 +4,20 @@ import static com.ganeum.global.jooq.Tables.CATALOG_VERSION;
 import static com.ganeum.global.jooq.Tables.ITEM_SOURCE_CODE;
 import static com.ganeum.global.jooq.Tables.ONLINE_GROUP;
 import static com.ganeum.global.jooq.Tables.PRODUCT;
+import static com.ganeum.global.jooq.Tables.PRODUCT_REFERENCE;
 import static com.ganeum.global.jooq.Tables.PRODUCT_SOURCE_CODE;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ganeum.IntegrationTestSupport;
 import com.ganeum.catalog.CatalogFixture;
+import com.ganeum.catalog.ProductSource;
 import com.ganeum.global.jooq.tables.records.ProductRecord;
+import com.ganeum.source.SourcePriceFixture;
 import com.ganeum.source.repository.bulk.ChamgagyeokBulkRepository;
 import com.ganeum.source.repository.bulk.ChamgagyeokBulkRepository.ChamgagyeokProduct;
+import com.ganeum.source.service.reference.ReferenceService;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,6 +39,9 @@ class ChamgagyeokProductServiceTest extends IntegrationTestSupport {
 
     @Autowired
     ChamgagyeokProductService chamgagyeokProductService;
+
+    @Autowired
+    ReferenceService referenceService;
 
     @Autowired
     ChamgagyeokBulkRepository chamgagyeokBulkRepository;
@@ -121,6 +129,32 @@ class ChamgagyeokProductServiceTest extends IntegrationTestSupport {
         assertThat(product("참가격:553").getId()).isEqualTo(SHIN_RAMEN_PRODUCT);
         assertThat(product("참가격:553").getName()).isEqualTo("농심 신라면(5개입)");
         assertThat(dslContext.fetchCount(CATALOG_VERSION)).isEqualTo(versionCount + 1);
+    }
+
+    @Test
+    @DisplayName("용량이 바뀌면 지난 조사일의 단위가격까지 다시 계산한다")
+    void recalculatesReferencesOfChangedItems() {
+        // given
+        LocalDate oldSurveyDate = LocalDate.now().minusDays(80);
+        SourcePriceFixture.saveStorePrices(dslContext, SHIN_RAMEN.goodId(), oldSurveyDate, 1L, 3000);
+        receive(1L, with());
+        chamgagyeokProductService.syncProducts();
+        referenceService.recalculate(ProductSource.CHAMGAGYEOK, oldSurveyDate, oldSurveyDate);
+        assertThat(shinRamenUnitPrice()).isEqualByComparingTo("600");
+
+        // when
+        List<ChamgagyeokProduct> shrunkProducts = with();
+        shrunkProducts.replaceAll(chamgagyeokProduct -> {
+            if (chamgagyeokProduct.goodId() == SHIN_RAMEN.goodId()) {
+                return chamgagyeokProduct(553, "신라면(5개입)", RAMEN_CODE, 4, "EA");
+            }
+            return chamgagyeokProduct;
+        });
+        receive(2L, shrunkProducts);
+        chamgagyeokProductService.syncProducts();
+
+        // then
+        assertThat(shinRamenUnitPrice()).isEqualByComparingTo("750");
     }
 
     @Test
@@ -279,5 +313,11 @@ class ChamgagyeokProductServiceTest extends IntegrationTestSupport {
     private static ChamgagyeokProduct chamgagyeokProduct(
             long goodId, String name, String subClassCode, int amount, String amountUnit) {
         return new ChamgagyeokProduct(goodId, name, subClassCode, BigDecimal.valueOf(amount), amountUnit, null);
+    }
+
+    private BigDecimal shinRamenUnitPrice() {
+        return dslContext
+                .fetchSingle(PRODUCT_REFERENCE, PRODUCT_REFERENCE.PRODUCT_ID.eq(SHIN_RAMEN_PRODUCT))
+                .getUnitPrice();
     }
 }

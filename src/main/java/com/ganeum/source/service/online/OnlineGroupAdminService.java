@@ -25,6 +25,8 @@ import com.ganeum.source.repository.query.LinkedOnlineGroupQueryRepository.Linke
 import com.ganeum.source.repository.query.OnlineGroupQueryRepository;
 import com.ganeum.source.repository.query.OnlineGroupQueryRepository.ListingCountCursor;
 import com.ganeum.source.repository.query.OnlineGroupQueryRepository.WaitingGroup;
+import com.ganeum.source.service.reference.ReferenceService;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -48,6 +50,7 @@ public class OnlineGroupAdminService {
     private final LinkedOnlineGroupQueryRepository linkedOnlineGroupQueryRepository;
     private final OnlineGroupBulkRepository onlineGroupBulkRepository;
     private final ProductRegistry productRegistry;
+    private final ReferenceService referenceService;
 
     // 한 개 더 읽어서 다음 페이지가 있는지 안다.
     public OnlineGroupListResponse getGroups(Boolean approvable, String cursor, int limit) {
@@ -107,6 +110,7 @@ public class OnlineGroupAdminService {
     }
 
     public void approve(OnlineGroupApproveRequest request) {
+        Set<Long> itemIds = new HashSet<>();
         productRegistry.change(editor -> {
             List<WaitingGroup> groups = onlineGroupQueryRepository.findApprovableForUpdate(request.groupIds());
             if (groups.size() != request.groupIds().size()) {
@@ -114,10 +118,12 @@ public class OnlineGroupAdminService {
             }
             for (WaitingGroup group : groups) {
                 linkTo(register(editor, group), group.id(), editor);
+                itemIds.add(group.itemId());
             }
             onlineGroupBulkRepository.markLinked(
                     groups.stream().map(WaitingGroup::id).toList());
         });
+        referenceService.recalculateChangedItems(ProductSource.ONLINE, itemIds);
     }
 
     public void link(long groupId, OnlineGroupLinkRequest request) {
@@ -132,6 +138,7 @@ public class OnlineGroupAdminService {
             linkTo(chooseProduct(editor, group, request.productId()), groupId, editor);
             onlineGroupBulkRepository.changeStatus(groupId, LINKED, null);
         });
+        recalculateReferences(groupId);
     }
 
     public void skip(long groupId) {
@@ -153,6 +160,13 @@ public class OnlineGroupAdminService {
             editor.retireUnlinkedOnlineProduct(SOURCE_KEY_PREFIX + groupId);
             onlineGroupBulkRepository.changeStatus(groupId, WAITING, WaitingReason.REOPENED);
         });
+        recalculateReferences(groupId);
+    }
+
+    private void recalculateReferences(long groupId) {
+        onlineGroupQueryRepository
+                .findItemId(groupId)
+                .ifPresent(itemId -> referenceService.recalculateChangedItems(ProductSource.ONLINE, Set.of(itemId)));
     }
 
     private WaitingGroup lockWaiting(long groupId) {

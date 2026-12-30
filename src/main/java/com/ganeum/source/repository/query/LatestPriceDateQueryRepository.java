@@ -22,20 +22,18 @@ public class LatestPriceDateQueryRepository {
     private final DSLContext dslContext;
     private final SourceFetchQueryRepository sourceFetchQueryRepository;
 
-    public Optional<LocalDate> findKamis() {
-        return findMax(KAMIS_PRICE.SURVEY_DATE);
-    }
-
-    public Optional<LocalDate> findChamgagyeok() {
-        return findMax(CHAMGAGYEOK_PRICE.SURVEY_DATE);
-    }
-
-    public Optional<LocalDate> findKosis() {
-        return findMax(KOSIS_INDEX.MONTH);
+    public Optional<LocalDate> find(FetchSource source) {
+        return switch (source) {
+            case KAMIS_RETAIL -> findMax(KAMIS_PRICE.SURVEY_DATE);
+            case CHAMGAGYEOK_PRICE, CHAMGAGYEOK_CSV -> findMax(CHAMGAGYEOK_PRICE.SURVEY_DATE);
+            case KOSIS_INDEX -> findMax(KOSIS_INDEX.MONTH);
+            case ONLINE_PRICE -> findOnline();
+            case CHAMGAGYEOK_GOOD, CHAMGAGYEOK_STORE -> Optional.empty();
+        };
     }
 
     // online_price에는 날짜로 시작하는 인덱스가 없어서 수집 기록에서 찾는다.
-    public Optional<LocalDate> findOnline() {
+    private Optional<LocalDate> findOnline() {
         return sourceFetchQueryRepository.findAttempts(FetchSource.ONLINE_PRICE).stream()
                 .filter(attempt -> attempt.succeeded() && attempt.received())
                 .map(SourceFetchQueryRepository.FetchAttempt::lastDate)

@@ -12,6 +12,7 @@ import com.ganeum.source.entity.FetchStatus;
 import com.ganeum.source.repository.query.LatestPriceDateQueryRepository;
 import com.ganeum.source.repository.query.SourceFetchQueryRepository;
 import com.ganeum.source.repository.query.SourceFetchQueryRepository.SourceFetchDetails;
+import com.ganeum.source.service.SourceGuideProperties.SourceGuide;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
@@ -28,47 +29,13 @@ public class SourceFetchAdminService {
 
     private final SourceFetchQueryRepository sourceFetchQueryRepository;
     private final LatestPriceDateQueryRepository latestPriceDateQueryRepository;
+    private final SourceGuideProperties sourceGuideProperties;
     private final CollectionService collectionService;
     private final JsonMapper jsonMapper;
 
     public PriceSourceListResponse getSources() {
-        return new PriceSourceListResponse(List.of(
-                toSource(
-                        FetchSource.KAMIS_RETAIL,
-                        "KAMIS 소매가격",
-                        "농축수산 판정",
-                        "평일마다",
-                        latestPriceDateQueryRepository
-                                .findKamis()
-                                .map(LocalDate::toString)
-                                .orElse(null)),
-                toSource(
-                        FetchSource.CHAMGAGYEOK_PRICE,
-                        "참가격 매장 가격",
-                        "가공식품, 음료, 과자, 생활용품 판정",
-                        "2~6주마다",
-                        latestPriceDateQueryRepository
-                                .findChamgagyeok()
-                                .map(LocalDate::toString)
-                                .orElse(null)),
-                toSource(
-                        FetchSource.ONLINE_PRICE,
-                        "온라인 수집 가격",
-                        "온라인 판정",
-                        "매일, 약 11일 늦음",
-                        latestPriceDateQueryRepository
-                                .findOnline()
-                                .map(LocalDate::toString)
-                                .orElse(null)),
-                toSource(
-                        FetchSource.KOSIS_INDEX,
-                        "KOSIS 물가지수",
-                        "추이 그래프",
-                        "매달",
-                        latestPriceDateQueryRepository
-                                .findKosis()
-                                .map(month -> YearMonth.from(month).toString())
-                                .orElse(null))));
+        return new PriceSourceListResponse(
+                sourceGuideProperties.items().stream().map(this::toSource).toList());
     }
 
     // 한 개 더 읽어서 다음 페이지가 있는지 안다.
@@ -99,12 +66,24 @@ public class SourceFetchAdminService {
         return sourceFetchQueryRepository.findDetails(fetchId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
     }
 
-    private PriceSource toSource(FetchSource source, String name, String use, String refresh, String latestDate) {
-        SourceFetchResponse lastFetch = sourceFetchQueryRepository.findPage(source, null, 0, 1).stream()
+    private PriceSource toSource(SourceGuide guide) {
+        SourceFetchResponse lastFetch = sourceFetchQueryRepository.findPage(guide.fetchSource(), null, 0, 1).stream()
                 .map(this::toResponse)
                 .findFirst()
                 .orElse(null);
-        return new PriceSource(source.name(), name, use, refresh, latestDate, lastFetch);
+        String latestDate = latestPriceDateQueryRepository
+                .find(guide.fetchSource())
+                .map(date -> latestDateLabelOf(guide.fetchSource(), date))
+                .orElse(null);
+        return new PriceSource(
+                guide.fetchSource().name(), guide.name(), guide.use(), guide.refresh(), latestDate, lastFetch);
+    }
+
+    private static String latestDateLabelOf(FetchSource source, LocalDate date) {
+        if (source == FetchSource.KOSIS_INDEX) {
+            return YearMonth.from(date).toString();
+        }
+        return date.toString();
     }
 
     private SourceFetchResponse toResponse(SourceFetchDetails details) {

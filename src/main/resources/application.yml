@@ -56,6 +56,43 @@ ganeum:
     base-url: https://apis.data.go.kr/B551919/ProductPriceInfoService
     timeout: 30s
     request-interval: 350ms
+  source-guide:
+    items:
+      - source: KAMIS
+        fetch-source: KAMIS_RETAIL
+        name: KAMIS 소매가격
+        provider: 한국농수산식품유통공사
+        use: 농축수산 판정
+        refresh: 평일마다, 다음 날
+        attribution: "출처: 한국농수산식품유통공사(KAMIS), 축산물은 축산물품질평가원 조사"
+        # 명절 연휴가 길면 닷새까지 조사를 쉰다.
+        delayed-after: 7d
+      - source: CHAMGAGYEOK
+        fetch-source: CHAMGAGYEOK_PRICE
+        name: 참가격 매장 가격
+        provider: 한국소비자원
+        use: 가공식품, 음료, 과자, 생활용품 판정
+        refresh: 2~6주마다
+        attribution: "출처: 한국소비자원 참가격"
+        # 기준가를 쓰는 기간(ProductSource)과 같다.
+        delayed-after: 90d
+      - source: ONLINE
+        fetch-source: ONLINE_PRICE
+        name: 온라인 수집 가격
+        provider: 국가데이터처
+        use: 온라인 판정
+        refresh: 매일, 약 11일 늦음
+        attribution: "출처: 국가데이터처 온라인 수집 가격"
+        delayed-after: 18d
+      - source: KOSIS
+        fetch-source: KOSIS_INDEX
+        name: KOSIS 물가지수
+        provider: 국가데이터처
+        use: 추이 그래프
+        refresh: 매달
+        attribution: "출처: 국가데이터처 소비자물가지수(KOSIS)"
+        # 11월 지수의 날짜는 11월 1일이고, 12월 지수는 1월 초에 나온다.
+        delayed-after: 70d
   admin:
     # 쉼표로 나눈다. 아직 없는 번호를 적으면 나중에 그 번호로 가입한 사람이 관리자가 된다.
     account-ids: ""

@@ -22,12 +22,15 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 @Slf4j
 @Service
 public class ReferenceService {
+
+    static final int EVENT_ORDER = 1;
 
     private static final ZoneId KOREA = ZoneId.of("Asia/Seoul");
 
@@ -50,7 +53,17 @@ public class ReferenceService {
     }
 
     @EventListener
+    @Order(EVENT_ORDER)
     void recalculateAfterCollection(PricesCollected collected) {
+        try {
+            recalculateCollected(collected);
+        } catch (RuntimeException exception) {
+            // 여기서 던지면 뒤에 오는 추이 계산까지 건너뛴다.
+            log.error("받은 가격으로 기준가를 계산하지 못했다: {}", collected, exception);
+        }
+    }
+
+    private void recalculateCollected(PricesCollected collected) {
         LocalDate from = collected.params().from();
         LocalDate to = collected.params().to();
         switch (collected.source()) {
@@ -66,6 +79,7 @@ public class ReferenceService {
     }
 
     @TransactionalEventListener
+    @Order(EVENT_ORDER)
     void recalculateAfterItemChange(ItemPricingChanged changed) {
         calculators.keySet().forEach(source -> recalculateChangedItems(source, Set.of(changed.itemId())));
     }

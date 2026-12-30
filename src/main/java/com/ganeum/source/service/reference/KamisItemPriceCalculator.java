@@ -2,11 +2,9 @@ package com.ganeum.source.service.reference;
 
 import com.ganeum.catalog.Quantity;
 import com.ganeum.source.reference.ItemPrice;
-import com.ganeum.source.reference.ReferenceScope;
 import com.ganeum.source.reference.RegionAverage;
 import com.ganeum.source.reference.RegionAverage.SurveySample;
 import com.ganeum.source.reference.SurveyQuantity;
-import com.ganeum.source.repository.query.KamisItemQueryRepository;
 import com.ganeum.source.repository.query.KamisItemQueryRepository.KamisItemLink;
 import com.ganeum.source.repository.query.KamisSampleQueryRepository;
 import com.ganeum.source.repository.query.KamisSampleQueryRepository.SurveyPrice;
@@ -31,19 +29,18 @@ class KamisItemPriceCalculator {
 
     private static final String LOWER_GRADE = "중품";
 
-    private final KamisItemQueryRepository kamisItemQueryRepository;
     private final KamisSampleQueryRepository kamisSampleQueryRepository;
 
-    List<ItemPrice> calculate(ReferenceScope scope) {
-        Map<String, List<KamisItemLink>> linksByCode = kamisItemQueryRepository.findPricedByItem(scope).stream()
-                .collect(Collectors.groupingBy(KamisItemLink::code));
-        if (linksByCode.isEmpty()) {
+    List<ItemPrice> calculate(List<KamisItemLink> links, LocalDate from, LocalDate to) {
+        if (links.isEmpty()) {
             return List.of();
         }
+        Map<String, List<KamisItemLink>> linksByCode =
+                links.stream().collect(Collectors.groupingBy(KamisItemLink::code));
         Set<String> kamisItemCodes =
                 linksByCode.keySet().stream().map(code -> code.split("-")[1]).collect(Collectors.toSet());
         Map<ItemDate, List<SurveySample>> samples = new HashMap<>();
-        for (SurveyPrice price : kamisSampleQueryRepository.findPrices(kamisItemCodes, scope.from(), scope.to())) {
+        for (SurveyPrice price : kamisSampleQueryRepository.findPrices(kamisItemCodes, from, to)) {
             findLinks(linksByCode, price)
                     .forEach(link -> toSample(link, price)
                             .ifPresent(sample -> samples.computeIfAbsent(

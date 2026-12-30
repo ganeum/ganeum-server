@@ -1,6 +1,7 @@
 package com.ganeum.catalog.service;
 
 import com.ganeum.catalog.ProductSource;
+import com.ganeum.catalog.dto.ProductDetailResponse;
 import com.ganeum.catalog.dto.ProductListResponse;
 import com.ganeum.catalog.dto.ProductPriceResponse;
 import com.ganeum.catalog.dto.ProductSort;
@@ -54,6 +55,16 @@ public class ProductPriceService {
         return new ProductListResponse(
                 toResponses(pageProducts),
                 new SortValueCursor(sort.name(), lastProduct.sortValue(), lastProduct.id()).encode());
+    }
+
+    @Transactional(readOnly = true)
+    public ProductDetailResponse getProduct(long productId) {
+        return productPriceQueryRepository
+                .findJudgeSource(productId)
+                .flatMap(judgeSource -> productPriceQueryRepository.findProduct(productId, priceSourcesOf(judgeSource)))
+                .map(product -> new ProductDetailResponse(
+                        toResponse(product), product.itemId(), product.minPrice(), product.maxPrice()))
+                .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
     }
 
     private PriceSources priceSourcesOf(ProductSource judgeSource) {

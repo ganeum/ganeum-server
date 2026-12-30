@@ -149,6 +149,62 @@ class ProductPriceApiTest extends IntegrationTestSupport {
         send("/items/" + RAMEN + "/products").andExpect(status().isNotFound());
     }
 
+    @Test
+    @DisplayName("상품 상세는 목록 한 항목에 품목 번호와 판매가 범위를 더한다")
+    void productDetail() throws Exception {
+        // when
+        ResultActions response = send("/products/" + SHIN_RAMEN);
+
+        // then
+        response.andExpect(status().isOk())
+                .andExpect(header().string("X-Catalog-Version", "8e47df3"))
+                .andExpect(jsonPath("$.data.id").value(SHIN_RAMEN))
+                .andExpect(jsonPath("$.data.itemId").value(RAMEN))
+                .andExpect(jsonPath("$.data.name").value("신라면(5개입)"))
+                .andExpect(jsonPath("$.data.price").value(3080))
+                .andExpect(jsonPath("$.data.priceMin").value(2980))
+                .andExpect(jsonPath("$.data.priceMax").value(3180))
+                .andExpect(jsonPath("$.data.stores").value(412))
+                .andExpect(jsonPath("$.data.sources").value(contains("CHAMGAGYEOK", "ONLINE")))
+                .andExpect(jsonPath("$.data.product").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("비교 단위로 바꿀 수 없는 상품은 판매가만 주고, 쓸 수 있는 가격이 없는 상품은 가격이 모두 비어 있다")
+    void productWithoutUnitPriceOrPrice() throws Exception {
+        // when
+        ResultActions trimmedPollock = send("/products/" + TRIMMED_POLLOCK);
+        ResultActions oldPriceRamen = send("/products/" + OLD_PRICE_RAMEN);
+
+        // then
+        trimmedPollock
+                .andExpect(jsonPath("$.data.price").value(9000))
+                .andExpect(jsonPath("$.data.unitPrice").isEmpty())
+                .andExpect(jsonPath("$.data.stores").value(34))
+                .andExpect(jsonPath("$.data.sources").value(contains("KAMIS")));
+        oldPriceRamen
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.price").isEmpty())
+                .andExpect(jsonPath("$.data.priceMin").isEmpty())
+                .andExpect(jsonPath("$.data.asOf").isEmpty());
+    }
+
+    @Test
+    @DisplayName("없거나 사용을 중지한 상품, 중지한 품목의 상품은 404다")
+    void unknownProduct() throws Exception {
+        // given
+        dslContext
+                .update(ITEM)
+                .set(ITEM.RETIRED, true)
+                .where(ITEM.ID.eq(POLLOCK))
+                .execute();
+
+        // when, then
+        send("/products/99999").andExpect(status().isNotFound());
+        send("/products/" + RETIRED_RAMEN).andExpect(status().isNotFound());
+        send("/products/" + TRIMMED_POLLOCK).andExpect(status().isNotFound());
+    }
+
     private List<Integer> walk(String sort, int limit) throws Exception {
         List<Integer> productIds = new ArrayList<>();
         String cursor = "";

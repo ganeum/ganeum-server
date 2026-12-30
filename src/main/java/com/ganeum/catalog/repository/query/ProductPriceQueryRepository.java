@@ -1,8 +1,10 @@
 package com.ganeum.catalog.repository.query;
 
+import static com.ganeum.global.jooq.Tables.ITEM;
 import static com.ganeum.global.jooq.Tables.PRODUCT;
 import static com.ganeum.global.jooq.Tables.PRODUCT_REFERENCE;
 import static org.jooq.impl.DSL.coalesce;
+import static org.jooq.impl.DSL.inline;
 import static org.jooq.impl.DSL.lateral;
 import static org.jooq.impl.DSL.selectFrom;
 import static org.jooq.impl.DSL.trueCondition;
@@ -52,6 +54,24 @@ public class ProductPriceQueryRepository {
                 .orderBy(orderOf(sortValue, sort), PRODUCT.ID)
                 .limit(limit)
                 .fetchInto(ProductPrice.class);
+    }
+
+    public Optional<ProductSource> findJudgeSource(long productId) {
+        return dslContext
+                .select(ITEM.JUDGE_SOURCE)
+                .from(PRODUCT)
+                .join(ITEM)
+                .on(ITEM.ID.eq(PRODUCT.ITEM_ID))
+                .where(PRODUCT.ID.eq(productId), PRODUCT.RETIRED.isFalse(), ITEM.RETIRED.isFalse())
+                .fetchOptional(ITEM.JUDGE_SOURCE)
+                .map(ProductSource::valueOf);
+    }
+
+    public Optional<ProductPrice> findProduct(long productId, PriceSources sources) {
+        ReferenceTables references = ReferenceTables.of(sources);
+        return select(references, inline(BigDecimal.ZERO))
+                .and(PRODUCT.ID.eq(productId))
+                .fetchOptionalInto(ProductPrice.class);
     }
 
     private SelectConditionStep<? extends Record> select(ReferenceTables references, Field<BigDecimal> sortValue) {

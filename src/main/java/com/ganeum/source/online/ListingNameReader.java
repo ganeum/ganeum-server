@@ -18,7 +18,8 @@ import java.util.regex.Pattern;
 /** 잘못 읽은 규격은 다른 상품의 가격을 섞으므로 애매하면 읽지 않는다. */
 public final class ListingNameReader {
 
-    private static final int MAX_NAME_LENGTH = 100;
+    // online_group.name의 길이
+    static final int MAX_NAME_LENGTH = 100;
     private static final int MAX_PACK_COUNT = 1000;
     // online_group.amount의 소수 자릿수
     private static final int MAX_AMOUNT_SCALE = 2;

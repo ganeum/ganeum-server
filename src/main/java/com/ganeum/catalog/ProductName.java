@@ -10,7 +10,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** 규칙을 바꾸면 이미 만든 상품의 비교용 이름과 맞지 않는다. */
-public record ProductName(String cleanName, String specLabel, int packCount) {
+public record ProductName(List<String> words, String specLabel, int packCount) {
 
     private static final Pattern PROMOTION = Pattern.compile("복합기획|기획|증정|1\\+1|특가|대용량");
     private static final Pattern BRACKET = Pattern.compile("\\(([^()]*)\\)");
@@ -56,7 +56,8 @@ public record ProductName(String cleanName, String specLabel, int packCount) {
         }
         text = PROMOTION.matcher(text).replaceAll(" ");
         text = PUNCTUATION.matcher(text).replaceAll(" ");
-        String cleanName = WHITESPACE.matcher(text).replaceAll("");
+        List<String> words =
+                WHITESPACE.splitAsStream(text).filter(word -> !word.isEmpty()).toList();
 
         List<String> labels = new ArrayList<>();
         int packCount = 1;
@@ -69,7 +70,11 @@ public record ProductName(String cleanName, String specLabel, int packCount) {
                 packCount = amount.intValue();
             }
         }
-        return new ProductName(cleanName, String.join("×", labels), packCount);
+        return new ProductName(words, String.join("×", labels), packCount);
+    }
+
+    public String cleanName() {
+        return String.join("", words);
     }
 
     private static String findSpec(String text) {

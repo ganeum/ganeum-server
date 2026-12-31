@@ -20,6 +20,20 @@ final class KnownBrands {
                 .count();
     }
 
+    static boolean isMakerOf(String name, String productCleanName) {
+        List<List<String>> productBrands = BRANDS.stream()
+                .filter(brandNames -> brandNames.stream().anyMatch(productCleanName::contains))
+                .toList();
+        if (productBrands.isEmpty()) {
+            return isMakerIn(BRANDS, name);
+        }
+        return isMakerIn(productBrands, name);
+    }
+
+    private static boolean isMakerIn(List<List<String>> brands, String name) {
+        return brands.stream().anyMatch(brandNames -> brandNames.getFirst().equals(name));
+    }
+
     private static List<List<String>> readFile() {
         try (InputStream file = KnownBrands.class.getResourceAsStream(BRAND_FILE_PATH)) {
             return new String(file.readAllBytes(), StandardCharsets.UTF_8)

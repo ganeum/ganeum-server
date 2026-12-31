@@ -1,6 +1,5 @@
 package com.ganeum.source.service.online;
 
-import com.ganeum.catalog.AmountUnit;
 import com.ganeum.catalog.ProductEditor;
 import com.ganeum.catalog.ProductRegistry;
 import com.ganeum.catalog.ProductSource;
@@ -8,17 +7,15 @@ import com.ganeum.source.entity.FetchSource;
 import com.ganeum.source.online.ExcludedReason;
 import com.ganeum.source.online.GroupedListing;
 import com.ganeum.source.online.ItemCandidate;
-import com.ganeum.source.online.ListingName;
 import com.ganeum.source.online.ListingNameReader;
+import com.ganeum.source.online.SizedProduct;
 import com.ganeum.source.online.WaitingReason;
 import com.ganeum.source.repository.bulk.OnlineGroupBulkRepository;
 import com.ganeum.source.repository.bulk.OnlineGroupBulkRepository.ListingReading;
 import com.ganeum.source.repository.query.OnlineGroupQueryRepository;
-import com.ganeum.source.repository.query.OnlineGroupQueryRepository.SizedProduct;
 import com.ganeum.source.repository.query.OnlineGroupQueryRepository.UncheckedGroup;
 import com.ganeum.source.repository.query.OnlineGroupQueryRepository.UnreadListing;
 import com.ganeum.source.service.SourceCollected;
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumMap;
@@ -62,15 +59,24 @@ public class OnlineGroupService {
 
     private void readNewListings(Map<String, List<ItemCandidate>> candidatesByCode) {
         List<Long> listingIds = onlineGroupQueryRepository.findUnreadListingIds(candidatesByCode.keySet());
+        Map<Long, List<SizedProduct>> productsByItem = findProductsByItem();
         for (int start = 0; start < listingIds.size(); start += BATCH_SIZE) {
             List<Long> batchIds = listingIds.subList(start, Math.min(start + BATCH_SIZE, listingIds.size()));
             onlineGroupBulkRepository.saveReadings(onlineGroupQueryRepository.findListings(batchIds).stream()
-                    .map(listing -> read(listing, candidatesByCode))
+                    .map(listing -> read(listing, candidatesByCode, productsByItem))
                     .toList());
         }
     }
 
-    private static ListingReading read(UnreadListing listing, Map<String, List<ItemCandidate>> candidatesByCode) {
+    private Map<Long, List<SizedProduct>> findProductsByItem() {
+        return onlineGroupQueryRepository.findSizedProducts().stream()
+                .collect(Collectors.groupingBy(SizedProduct::itemId));
+    }
+
+    private static ListingReading read(
+            UnreadListing listing,
+            Map<String, List<ItemCandidate>> candidatesByCode,
+            Map<Long, List<SizedProduct>> productsByItem) {
         ListingNameReader.Reading reading = ListingNameReader.read(listing.name());
         if (reading.name() == null) {
             return ListingReading.excluded(listing.id(), reading.excludedReason());
@@ -81,7 +87,10 @@ public class OnlineGroupService {
                 .toList();
         return ItemCandidate.choose(
                         candidates, reading.name().cleanName(), reading.name().unit())
-                .map(item -> ListingReading.of(listing.id(), item.id(), reading.name()))
+                .map(item -> ListingReading.of(
+                        listing.id(),
+                        item.id(),
+                        SizedProduct.splitWholePack(reading.name(), productsByItem.getOrDefault(item.id(), List.of()))))
                 .orElseGet(() -> ListingReading.excluded(listing.id(), ExcludedReason.UNCLEAR_ITEM));
     }
 
@@ -113,8 +122,7 @@ public class OnlineGroupService {
             this.groups = onlineGroupQueryRepository.findUncheckedGroupsForUpdate().stream()
                     .filter(group -> items.containsKey(group.itemId()))
                     .toList();
-            this.productsByItem = onlineGroupQueryRepository.findSizedProducts().stream()
-                    .collect(Collectors.groupingBy(SizedProduct::itemId));
+            this.productsByItem = findProductsByItem();
             this.listings = onlineGroupQueryRepository.findGroupedListings(groups.stream()
                     .filter(group -> group.listingCount() >= WaitingReason.MIN_LISTINGS)
                     .map(UncheckedGroup::id)
@@ -138,7 +146,7 @@ public class OnlineGroupService {
             List<SizedProduct> namesakes = findNamesakes(group);
             // 온라인 가격은 한 개 값으로 비교하므로 묶음 수만 다른 상품에는 모두 연결한다.
             List<SizedProduct> sameProducts = namesakes.stream()
-                    .filter(product -> isSameSize(product, group.name()))
+                    .filter(product -> product.isSameSize(group.name()))
                     .toList();
             if (!sameProducts.isEmpty()) {
                 sameProducts.forEach(product -> link(product.id(), group));
@@ -152,26 +160,17 @@ public class OnlineGroupService {
 
         private List<SizedProduct> findNamesakes(UncheckedGroup group) {
             return productsByItem.getOrDefault(group.itemId(), List.of()).stream()
-                    .filter(product -> ListingNameReader.clean(product.cleanName())
-                            .equals(group.name().cleanName()))
+                    .filter(product -> group.name().isNameOf(product.cleanName()))
                     .toList();
         }
 
-        private static boolean isSameSize(SizedProduct product, ListingName name) {
-            return product.unit() == name.unit() && product.amount().compareTo(name.amount()) == 0;
-        }
-
         private WaitingReason findWaitingReason(UncheckedGroup group, List<SizedProduct> namesakes) {
-            if (namesakes.stream().anyMatch(GroupChecker::hasNoPieceSize)) {
+            if (namesakes.stream()
+                    .anyMatch(product -> product.hasNoPieceSize() || product.isWholePackOf(group.name()))) {
                 return WaitingReason.NO_PIECE_SIZE;
             }
             return WaitingReason.of(
                     items.get(group.itemId()), group.name(), listings.getOrDefault(group.id(), List.of()));
-        }
-
-        // 참가격의 「신라면(5개입)」은 용량이 5개로만 적혀 있어서, 나누면 한 개에 1개가 된다.
-        private static boolean hasNoPieceSize(SizedProduct product) {
-            return product.unit() == AmountUnit.EA && product.amount().compareTo(BigDecimal.ONE) == 0;
         }
 
         private void link(long productId, UncheckedGroup group) {

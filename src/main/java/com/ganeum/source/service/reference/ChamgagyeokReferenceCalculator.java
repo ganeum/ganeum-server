@@ -3,6 +3,8 @@ package com.ganeum.source.service.reference;
 import com.ganeum.catalog.ProductSource;
 import com.ganeum.global.region.Region;
 import com.ganeum.source.reference.BasisKind;
+import com.ganeum.source.reference.MeasuredBand.BandRule;
+import com.ganeum.source.reference.MeasuredBand.PriceGap;
 import com.ganeum.source.reference.PriceSummary;
 import com.ganeum.source.reference.ProductReference;
 import com.ganeum.source.reference.ProductReference.ReferenceKey;
@@ -54,15 +56,46 @@ class ChamgagyeokReferenceCalculator implements ReferenceCalculator {
     }
 
     @Override
+    public BandRule bandRule() {
+        return new BandRule(90, 60);
+    }
+
+    @Override
     public List<ProductReference> calculateProducts(ReferenceScope scope) {
-        Set<LocalDate> surveyDates = findCompleteDates(scope);
         List<LinkedProduct> products = linkedProductQueryRepository.find(source(), scope);
+        Map<Long, LinkedProduct> productsById = products.stream()
+                .collect(Collectors.toMap(LinkedProduct::id, product -> product, (first, second) -> first));
+        return findPrices(products, findCompleteDates(scope)).entrySet().stream()
+                .map(entry -> toReference(
+                        entry.getKey(),
+                        PriceSummary.medianOf(entry.getValue()),
+                        productsById.get(entry.getKey().productId())))
+                .toList();
+    }
+
+    @Override
+    public List<PriceGap> findPriceGaps(ReferenceScope recent) {
+        List<LinkedProduct> products = linkedProductQueryRepository.find(source(), recent);
+        Map<Long, Long> itemIds = products.stream()
+                .collect(Collectors.toMap(LinkedProduct::id, LinkedProduct::itemId, (first, second) -> first));
+        return findPrices(products, findCompleteDates(recent)).entrySet().stream()
+                .filter(entry -> entry.getKey().region() == Region.NATIONAL)
+                .filter(entry -> !SampleKind.STORES.isFew(entry.getValue().size()))
+                .flatMap(entry -> {
+                    PriceSummary median = PriceSummary.medianOf(entry.getValue());
+                    long itemId = itemIds.get(entry.getKey().productId());
+                    return entry.getValue().stream().map(price -> new PriceGap(itemId, median.gapPercentOf(price)));
+                })
+                .toList();
+    }
+
+    private Map<ReferenceKey, List<BigDecimal>> findPrices(List<LinkedProduct> products, Set<LocalDate> surveyDates) {
+        Map<ReferenceKey, List<BigDecimal>> prices = new HashMap<>();
         if (surveyDates.isEmpty() || products.isEmpty()) {
-            return List.of();
+            return prices;
         }
         Map<Long, List<LinkedProduct>> productsByGoodId =
                 products.stream().collect(Collectors.groupingBy(product -> Long.valueOf(product.code())));
-        Map<ReferenceKey, List<BigDecimal>> prices = new HashMap<>();
         for (StorePrice storePrice :
                 chamgagyeokSampleQueryRepository.findRegularPrices(surveyDates, productsByGoodId.keySet())) {
             for (LinkedProduct product : productsByGoodId.get(storePrice.goodId())) {
@@ -73,14 +106,7 @@ class ChamgagyeokReferenceCalculator implements ReferenceCalculator {
                                 .add(BigDecimal.valueOf(storePrice.price())));
             }
         }
-        Map<Long, LinkedProduct> productsById = products.stream()
-                .collect(Collectors.toMap(LinkedProduct::id, product -> product, (first, second) -> first));
-        return prices.entrySet().stream()
-                .map(entry -> toReference(
-                        entry.getKey(),
-                        PriceSummary.medianOf(entry.getValue()),
-                        productsById.get(entry.getKey().productId())))
-                .toList();
+        return prices;
     }
 
     private Set<LocalDate> findCompleteDates(ReferenceScope scope) {

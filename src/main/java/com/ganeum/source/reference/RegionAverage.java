@@ -23,6 +23,20 @@ public record RegionAverage(Region region, SampleKind sampleKind, PriceSummary p
         return averageRegions(samplesByKind.get(true));
     }
 
+    /** 시장마다 조사한 값이 전국 평균과 벌어진 비율(%). 시장 값이 없는 축산물은 비어 있다. */
+    public static List<BigDecimal> findMarketGaps(List<SurveySample> samples) {
+        List<SurveySample> marketSamples = withoutLowerGrade(samples.stream()
+                .filter(sample -> sample.region().isPresent() && !sample.isRegionAverage())
+                .toList());
+        if (marketSamples.size() < 2) {
+            return List.of();
+        }
+        PriceSummary national = PriceSummary.averageOf(pricesOf(marketSamples));
+        return marketSamples.stream()
+                .map(sample -> national.gapPercentOf(sample.price()))
+                .toList();
+    }
+
     private static List<RegionAverage> averageMarkets(List<SurveySample> samples) {
         List<RegionAverage> averages = new ArrayList<>();
         averages.add(average(Region.NATIONAL, SampleKind.MARKETS, samples, SurveySample::marketCode));

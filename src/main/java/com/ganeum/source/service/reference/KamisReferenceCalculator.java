@@ -4,6 +4,8 @@ import com.ganeum.catalog.ProductSource;
 import com.ganeum.catalog.Quantity;
 import com.ganeum.source.reference.BasisKind;
 import com.ganeum.source.reference.ItemPrice;
+import com.ganeum.source.reference.MeasuredBand.BandRule;
+import com.ganeum.source.reference.MeasuredBand.PriceGap;
 import com.ganeum.source.reference.ProductReference;
 import com.ganeum.source.reference.ProductReference.ReferenceKey;
 import com.ganeum.source.reference.ReferenceScope;
@@ -48,7 +50,34 @@ class KamisReferenceCalculator implements ReferenceCalculator {
     }
 
     @Override
+    public BandRule bandRule() {
+        return new BandRule(28, 60);
+    }
+
+    @Override
     public List<ProductReference> calculateProducts(ReferenceScope scope) {
+        return findSurveys(scope).stream().flatMap(this::calculate).toList();
+    }
+
+    @Override
+    public List<ItemPrice> calculateItems(ReferenceScope scope) {
+        return kamisItemPriceCalculator.calculate(
+                kamisItemQueryRepository.findPricedByItem(scope), scope.from(), scope.to());
+    }
+
+    @Override
+    public List<PriceGap> findPriceGaps(ReferenceScope recent) {
+        Stream<PriceGap> productGaps = findSurveys(recent).stream()
+                .flatMap(survey -> RegionAverage.findMarketGaps(survey.samples()).stream()
+                        .map(gap -> new PriceGap(survey.product().itemId(), gap)));
+        Stream<PriceGap> itemGaps =
+                kamisItemPriceCalculator
+                        .findPriceGaps(kamisItemQueryRepository.findPricedByItem(recent), recent.from(), recent.to())
+                        .stream();
+        return Stream.concat(productGaps, itemGaps).toList();
+    }
+
+    private List<ProductSurvey> findSurveys(ReferenceScope scope) {
         List<LinkedProduct> products = linkedProductQueryRepository.find(source(), scope);
         Set<String> kamisItemCodes =
                 products.stream().map(product -> product.code().split("-")[1]).collect(Collectors.toSet());
@@ -59,42 +88,43 @@ class KamisReferenceCalculator implements ReferenceCalculator {
                 kamisSampleQueryRepository.findPrices(kamisItemCodes, scope.from(), scope.to()).stream()
                         .collect(Collectors.groupingBy(LinkKey::of));
         return products.stream().collect(Collectors.groupingBy(LinkedProduct::id)).values().stream()
-                .flatMap(links -> calculate(links, pricesByLink))
+                .flatMap(links -> findSurveys(links, pricesByLink))
                 .toList();
     }
 
-    @Override
-    public List<ItemPrice> calculateItems(ReferenceScope scope) {
-        return kamisItemPriceCalculator.calculate(
-                kamisItemQueryRepository.findPricedByItem(scope), scope.from(), scope.to());
-    }
-
-    private Stream<ProductReference> calculate(
+    private static Stream<ProductSurvey> findSurveys(
             List<LinkedProduct> links, Map<LinkKey, List<SurveyPrice>> pricesByLink) {
         return links.stream()
                 .flatMap(link -> pricesByLink.getOrDefault(new LinkKey(link.code(), link.grade()), List.of()).stream())
                 .collect(Collectors.groupingBy(SurveyPrice::surveyDate))
-                .entrySet()
+                .values()
                 .stream()
-                .flatMap(entry -> calculate(links.getFirst(), entry.getKey(), entry.getValue()));
+                .map(prices -> new ProductSurvey(links.getFirst(), prices));
     }
 
-    private Stream<ProductReference> calculate(LinkedProduct product, LocalDate surveyDate, List<SurveyPrice> prices) {
-        SurveyPrice surveyed = prices.getFirst();
+    private Stream<ProductReference> calculate(ProductSurvey survey) {
+        LinkedProduct product = survey.product();
+        SurveyPrice surveyed = survey.prices().getFirst();
         Optional<Quantity> size = SurveyQuantity.of(surveyed.unitSize(), surveyed.unit());
-        List<SurveySample> samples = prices.stream()
-                .map(price -> new SurveySample(
-                        price.regionCode(), price.marketCode(), BigDecimal.valueOf(price.price()), false))
-                .toList();
-        return RegionAverage.of(samples).stream()
+        return RegionAverage.of(survey.samples()).stream()
                 .map(average -> ProductReference.of(
-                        new ReferenceKey(product.id(), source(), average.region(), surveyDate),
+                        new ReferenceKey(product.id(), source(), average.region(), surveyed.surveyDate()),
                         BasisKind.SURVEY_AVG,
                         average.sampleKind(),
                         average.prices(),
                         size.flatMap(packSize ->
                                         packSize.unitPrice(average.prices().value(), product.compareBasis()))
                                 .orElse(null)));
+    }
+
+    private record ProductSurvey(LinkedProduct product, List<SurveyPrice> prices) {
+
+        List<SurveySample> samples() {
+            return prices.stream()
+                    .map(price -> new SurveySample(
+                            price.regionCode(), price.marketCode(), BigDecimal.valueOf(price.price()), false))
+                    .toList();
+        }
     }
 
     private record LinkKey(String code, String grade) {

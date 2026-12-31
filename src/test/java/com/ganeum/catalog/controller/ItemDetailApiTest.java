@@ -2,6 +2,7 @@ package com.ganeum.catalog.controller;
 
 import static com.ganeum.catalog.ReferenceFixture.saveItemPrice;
 import static com.ganeum.catalog.ReferenceFixture.saveItemRange;
+import static com.ganeum.catalog.ReferenceFixture.saveJudgeBand;
 import static com.ganeum.catalog.ReferenceFixture.saveTrendPoint;
 import static com.ganeum.global.jooq.Tables.ITEM;
 import static org.hamcrest.Matchers.hasItem;
@@ -76,6 +77,27 @@ class ItemDetailApiTest extends IntegrationTestSupport {
     }
 
     @Test
+    @DisplayName("기준가와 함께 싸다고 보는 가격과 비싸다고 보는 가격을 품목의 판정 폭으로 계산해 준다")
+    void verdictEdgesOfItem() throws Exception {
+        // given: 폭을 아직 구하지 못한 애호박에는 KAMIS 기본 폭 15%를 쓴다
+        saveItemPrice(dslContext, ZUCCHINI, today, "2000");
+
+        // when, then
+        item(ZUCCHINI, null)
+                .andExpect(jsonPath("$.data.reference.bandPct").value(15.0))
+                .andExpect(jsonPath("$.data.reference.cheapAtMost").value(1700))
+                .andExpect(jsonPath("$.data.reference.expensiveAtLeast").value(2300));
+
+        // when, then
+        saveJudgeBand(dslContext, ZUCCHINI, ProductSource.KAMIS, "12.3");
+        item(ZUCCHINI, "3EA")
+                .andExpect(jsonPath("$.data.reference.price").value(6000))
+                .andExpect(jsonPath("$.data.reference.bandPct").value(12.3))
+                .andExpect(jsonPath("$.data.reference.cheapAtMost").value(5262))
+                .andExpect(jsonPath("$.data.reference.expensiveAtLeast").value(6738));
+    }
+
+    @Test
     @DisplayName("상품으로 나눈 품목은 단위가격 범위를 주고, 북마크에 저장한 규격을 보내면 그 규격으로 환산한다")
     void rangeConvertedToRequestedSize() throws Exception {
         // given: 계란의 비교 단위는 30구다
@@ -89,6 +111,7 @@ class ItemDetailApiTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.reference.low").value(7000))
                 .andExpect(jsonPath("$.data.reference.high").value(9001))
                 .andExpect(jsonPath("$.data.reference.price").isEmpty())
+                .andExpect(jsonPath("$.data.reference.cheapAtMost").isEmpty())
                 .andExpect(jsonPath("$.data.reference.sample.products").value(7));
         item(EGG, "10EA")
                 .andExpect(jsonPath("$.data.reference.unitLabel").value("10구당"))

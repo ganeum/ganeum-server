@@ -21,6 +21,10 @@ public record PriceSummary(BigDecimal value, BigDecimal min, BigDecimal max, int
         return new PriceSummary(value.multiply(multiplier), min.multiply(multiplier), max.multiply(multiplier), count);
     }
 
+    public BigDecimal gapPercentOf(BigDecimal price) {
+        return price.subtract(value).abs().multiply(BigDecimal.valueOf(100)).divide(value, MathContext.DECIMAL64);
+    }
+
     public PriceSummary withCount(int sampleCount) {
         return new PriceSummary(value, min, max, sampleCount);
     }

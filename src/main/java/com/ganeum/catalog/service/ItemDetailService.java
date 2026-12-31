@@ -1,5 +1,7 @@
 package com.ganeum.catalog.service;
 
+import com.ganeum.catalog.JudgeBand;
+import com.ganeum.catalog.JudgeBands;
 import com.ganeum.catalog.ProductSource;
 import com.ganeum.catalog.Quantity;
 import com.ganeum.catalog.SizeLabel;
@@ -34,6 +36,7 @@ public class ItemDetailService {
 
     private final ItemQueryRepository itemQueryRepository;
     private final ItemReferenceQueryRepository itemReferenceQueryRepository;
+    private final JudgeBands judgeBands;
     private final Clock clock;
 
     @Transactional(readOnly = true)
@@ -45,7 +48,7 @@ public class ItemDetailService {
         return new ItemDetailResponse(
                 ItemSummary.of(item, itemReferenceQueryRepository.findAliases(itemId)),
                 findReference(itemId, pricedItem.judgeSource())
-                        .map(reference -> toReference(reference, shownUnit))
+                        .map(reference -> toReference(itemId, reference, shownUnit))
                         .orElseGet(() -> noReference(pricedItem.judgeSource(), shownUnit)),
                 findTrendKind(itemId, pricedItem.trendSource()));
     }
@@ -61,11 +64,24 @@ public class ItemDetailService {
         return itemReferenceQueryRepository.findLatest(itemId, kind, source, source.findOldestUsableDate(today));
     }
 
-    private static Reference toReference(LatestReference reference, ShownUnit shownUnit) {
+    private Reference toReference(long itemId, LatestReference reference, ShownUnit shownUnit) {
+        BigDecimal bandPercent = null;
+        Long cheapAtMost = null;
+        Long expensiveAtLeast = null;
+        if (reference.kind() == ReferenceKind.PRICE) {
+            JudgeBand band = judgeBands.find(itemId, reference.source());
+            BigDecimal shownPrice = shownUnit.convertExactly(reference.unitPrice());
+            bandPercent = band.percent();
+            cheapAtMost = band.cheapAtMost(shownPrice);
+            expensiveAtLeast = band.expensiveAtLeast(shownPrice);
+        }
         return new Reference(
                 reference.kind(),
                 shownUnit.label(),
                 shownUnit.convert(reference.unitPrice()),
+                bandPercent,
+                cheapAtMost,
+                expensiveAtLeast,
                 shownUnit.convert(reference.lowUnitPrice()),
                 shownUnit.convert(reference.highUnitPrice()),
                 reference.source().name(),
@@ -74,7 +90,18 @@ public class ItemDetailService {
     }
 
     private static Reference noReference(ProductSource judgeSource, ShownUnit shownUnit) {
-        return new Reference(ReferenceKind.NONE, shownUnit.label(), null, null, null, judgeSource.name(), null, null);
+        return new Reference(
+                ReferenceKind.NONE,
+                shownUnit.label(),
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                judgeSource.name(),
+                null,
+                null);
     }
 
     private TrendKind findTrendKind(long itemId, String trendSource) {
@@ -109,11 +136,11 @@ public class ItemDetailService {
             if (unitPrice == null) {
                 return null;
             }
-            return compareBasis
-                    .unitPrice(unitPrice, shown)
-                    .orElseThrow()
-                    .setScale(0, RoundingMode.HALF_UP)
-                    .longValueExact();
+            return convertExactly(unitPrice).setScale(0, RoundingMode.HALF_UP).longValueExact();
+        }
+
+        BigDecimal convertExactly(BigDecimal unitPrice) {
+            return compareBasis.unitPrice(unitPrice, shown).orElseThrow();
         }
     }
 }

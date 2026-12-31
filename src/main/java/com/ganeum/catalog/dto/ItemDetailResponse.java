@@ -1,6 +1,7 @@
 package com.ganeum.catalog.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -35,6 +36,9 @@ public record ItemDetailResponse(ItemSummary item, Reference reference, TrendKin
             ReferenceKind kind,
             String unitLabel,
             Long price,
+            BigDecimal bandPct,
+            Long cheapAtMost,
+            Long expensiveAtLeast,
             Long low,
             Long high,
             String source,

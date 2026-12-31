@@ -1,5 +1,9 @@
 package com.ganeum.source.service.reference;
 
+import static com.ganeum.catalog.ReferenceFixture.saveStoreReference;
+import static com.ganeum.global.jooq.Tables.ITEM_JUDGE_BAND;
+import static com.ganeum.global.jooq.Tables.ITEM_SOURCE_CODE;
+import static com.ganeum.global.jooq.Tables.KAMIS_PRICE;
 import static com.ganeum.global.jooq.Tables.ONLINE_PRICE;
 import static com.ganeum.global.jooq.Tables.PRODUCT_REFERENCE;
 import static com.ganeum.global.jooq.Tables.PRODUCT_SOURCE_CODE;
@@ -18,6 +22,7 @@ import com.ganeum.catalog.ProductSource;
 import com.ganeum.global.jooq.tables.records.ProductReferenceRecord;
 import com.ganeum.source.SourcePriceFixture.KamisVariety;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.IntStream;
@@ -32,23 +37,32 @@ class ReferenceServiceTest extends IntegrationTestSupport {
     static final LocalDate SURVEY_DATE = LocalDate.of(2026, 11, 6);
     static final LocalDate LAST_PRICE_DATE = LocalDate.of(2026, 11, 7);
     static final long FRIED_RICE_ITEM = 127L;
+    static final long CHEESE_ITEM = 151L;
+    static final long ZUCCHINI_ITEM = 11L;
+    static final long RAMEN_ITEM = 115L;
     static final long FRIED_RICE = 133L;
     static final long CHEESE = 247L;
+    static final long OTHER_CHEESE = 248L;
     static final long FIVE_PACK_RAMEN = 79L;
     static final long EGG = 584L;
     static final long FRIED_RICE_GOOD_ID = 1300L;
     static final long CHEESE_GOOD_ID = 2400L;
+    static final long OTHER_CHEESE_GOOD_ID = 2401L;
     static final long RAMEN_GROUP_ID = 7L;
     static final long FIRST_STORE = 100L;
 
     @Autowired
     ReferenceService referenceService;
 
+    LocalDate today;
+
     @BeforeEach
     void setUpCatalog() {
+        today = LocalDate.now(ZoneId.of("Asia/Seoul"));
         CatalogFixture.load(dslContext);
         link(dslContext, FRIED_RICE, ProductSource.CHAMGAGYEOK, String.valueOf(FRIED_RICE_GOOD_ID), "");
         link(dslContext, CHEESE, ProductSource.CHAMGAGYEOK, String.valueOf(CHEESE_GOOD_ID), "");
+        link(dslContext, OTHER_CHEESE, ProductSource.CHAMGAGYEOK, String.valueOf(OTHER_CHEESE_GOOD_ID), "");
         link(dslContext, FIVE_PACK_RAMEN, ProductSource.ONLINE, String.valueOf(RAMEN_GROUP_ID), "");
         link(dslContext, EGG, ProductSource.KAMIS, "500-9903-21", "등급란");
     }
@@ -290,6 +304,154 @@ class ReferenceServiceTest extends IntegrationTestSupport {
             assertThat(egg.getPrice()).isEqualTo(5900);
             assertThat(egg.getUnitPrice()).isNull();
         });
+    }
+
+    @Test
+    @DisplayName("온라인에서 한 개 값이 매장의 3배를 넘거나 3분의 1보다 싼 판매글은 기준가에 넣지 않는다")
+    void dropsImplausibleOnlinePrices() {
+        // given: 매장에서는 5개입이 4,500원이라 한 개에 900원이다
+        saveStoreReference(dslContext, FIVE_PACK_RAMEN, today.minusDays(20), 4500, "900", 300);
+        saveListing(dslContext, 1L, RAMEN_GROUP_ID, 5);
+        saveListing(dslContext, 2L, RAMEN_GROUP_ID, 1);
+        saveListing(dslContext, 3L, RAMEN_GROUP_ID, 20);
+        saveListingPrice(dslContext, 1L, LAST_PRICE_DATE, 5000);
+        saveListingPrice(dslContext, 2L, LAST_PRICE_DATE, 2701);
+        saveListingPrice(dslContext, 3L, LAST_PRICE_DATE, 5980);
+
+        // when
+        referenceService.recalculate(ProductSource.ONLINE, LAST_PRICE_DATE, LAST_PRICE_DATE);
+
+        // then
+        assertThat(onlineReference(FIVE_PACK_RAMEN)).satisfies(online -> {
+            assertThat(online.getPrice()).isEqualTo(5000);
+            assertThat(online.getSampleCount()).isEqualTo(1);
+        });
+    }
+
+    @Test
+    @DisplayName("온라인 판매글이 모두 매장 값과 크게 다르면 온라인 기준가가 없다")
+    void noOnlineReferenceWhenEveryListingIsImplausible() {
+        // given
+        saveStoreReference(dslContext, FIVE_PACK_RAMEN, today.minusDays(20), 4500, "900", 300);
+        saveListing(dslContext, 1L, RAMEN_GROUP_ID, 1);
+        saveListingPrice(dslContext, 1L, LAST_PRICE_DATE, 9550);
+
+        // when
+        referenceService.recalculate(ProductSource.ONLINE, LAST_PRICE_DATE, LAST_PRICE_DATE);
+
+        // then
+        assertThat(references(FIVE_PACK_RAMEN))
+                .extracting(ProductReferenceRecord::getSource)
+                .containsExactly("CHAMGAGYEOK");
+    }
+
+    @Test
+    @DisplayName("참가격 판정 폭은 최근 매장 가격의 절반이 들어오는 폭이고, 한 품목을 다시 계산해도 다른 품목의 폭은 그대로다")
+    void measuresChamgagyeokBand() {
+        // given: 매장 80곳이 8,000원부터 12,000원까지 고르게 판다
+        LocalDate surveyDate = today.minusDays(40);
+        int[] cheesePrices =
+                IntStream.range(0, 80).map(index -> 8000 + index % 5 * 1000).toArray();
+        saveStorePrices(dslContext, CHEESE_GOOD_ID, surveyDate, FIRST_STORE, cheesePrices);
+        saveStorePrices(
+                dslContext,
+                FRIED_RICE_GOOD_ID,
+                surveyDate,
+                FIRST_STORE,
+                IntStream.generate(() -> 4280).limit(59).toArray());
+
+        saveStorePrices(
+                dslContext,
+                OTHER_CHEESE_GOOD_ID,
+                surveyDate,
+                FIRST_STORE,
+                IntStream.generate(() -> 5000).limit(29).toArray());
+
+        // when
+        referenceService.recalculate(ProductSource.CHAMGAGYEOK, surveyDate, surveyDate);
+        referenceService.recalculateChangedItems(ProductSource.CHAMGAGYEOK, Set.of(FRIED_RICE_ITEM));
+
+        // then: 매장이 59곳인 볶음밥은 폭이 없고, 매장이 29곳뿐인 다른 치즈는 치즈의 폭에 넣지 않는다
+        assertThat(dslContext.fetchSingle(ITEM_JUDGE_BAND)).satisfies(band -> {
+            assertThat(band.getItemId()).isEqualTo(CHEESE_ITEM);
+            assertThat(band.getSource()).isEqualTo("CHAMGAGYEOK");
+            assertThat(band.getBandPct()).isEqualByComparingTo("10.0");
+            assertThat(band.getSampleCount()).isEqualTo(80);
+        });
+    }
+
+    @Test
+    @DisplayName("KAMIS 판정 폭은 최근 28일의 시장 값으로 구하고, 조사가 끊기면 없어진다")
+    void measuresKamisBand() {
+        // given
+        KamisVariety zucchini = new KamisVariety("200-224-01", "애호박", "상품", 1, "개");
+        LocalDate surveyDate = today.minusDays(28);
+        for (int market = 0; market < 60; market++) {
+            saveKamisPrice(dslContext, surveyDate, zucchini, "1101", String.valueOf(market), 1600 + market % 2 * 800);
+            saveKamisPrice(dslContext, surveyDate.minusDays(1), zucchini, "1101", String.valueOf(market), 2000);
+        }
+        linkItem(ZUCCHINI_ITEM, "200-224");
+
+        // when
+        referenceService.recalculate(ProductSource.KAMIS, surveyDate, surveyDate);
+
+        // then
+        assertThat(dslContext.fetchSingle(ITEM_JUDGE_BAND)).satisfies(band -> {
+            assertThat(band.getItemId()).isEqualTo(ZUCCHINI_ITEM);
+            assertThat(band.getBandPct()).isEqualByComparingTo("20.0");
+            assertThat(band.getSampleCount()).isEqualTo(60);
+        });
+
+        // when
+        dslContext
+                .deleteFrom(KAMIS_PRICE)
+                .where(KAMIS_PRICE.SURVEY_DATE.eq(surveyDate))
+                .execute();
+        referenceService.recalculate(ProductSource.KAMIS, surveyDate, surveyDate);
+
+        // then
+        assertThat(dslContext.fetchCount(ITEM_JUDGE_BAND)).isZero();
+    }
+
+    @Test
+    @DisplayName("온라인 판정 폭은 판매글이 5개 이상인 상품만 모아 구한다")
+    void measuresOnlineBand() {
+        // given: 신라면의 판매글 10개와, 판매글이 하나뿐인 다른 라면이 있다
+        long otherRamen = 81L;
+        long otherGroupId = 9L;
+        link(dslContext, otherRamen, ProductSource.ONLINE, String.valueOf(otherGroupId), "");
+        LocalDate priceDate = today.minusDays(12);
+        for (long listingId = 1; listingId <= 10; listingId++) {
+            saveListing(dslContext, listingId, RAMEN_GROUP_ID, 1);
+            saveListingPrice(dslContext, listingId, priceDate, (int) (800 + listingId % 2 * 200));
+        }
+        saveListing(dslContext, 11L, otherGroupId, 1);
+        saveListingPrice(dslContext, 11L, priceDate, 700);
+
+        // when
+        referenceService.recalculate(ProductSource.ONLINE, priceDate, priceDate);
+
+        // then
+        assertThat(dslContext.fetchSingle(ITEM_JUDGE_BAND)).satisfies(band -> {
+            assertThat(band.getItemId()).isEqualTo(RAMEN_ITEM);
+            assertThat(band.getSource()).isEqualTo("ONLINE");
+            assertThat(band.getBandPct()).isEqualByComparingTo("11.1");
+            assertThat(band.getSampleCount()).isEqualTo(10);
+        });
+    }
+
+    private void linkItem(long itemId, String code) {
+        dslContext
+                .insertInto(ITEM_SOURCE_CODE)
+                .set(ITEM_SOURCE_CODE.ITEM_ID, itemId)
+                .set(ITEM_SOURCE_CODE.SOURCE, "KAMIS")
+                .set(ITEM_SOURCE_CODE.CODE, code)
+                .execute();
+    }
+
+    private ProductReferenceRecord onlineReference(long productId) {
+        return dslContext.fetchSingle(
+                PRODUCT_REFERENCE, PRODUCT_REFERENCE.PRODUCT_ID.eq(productId), PRODUCT_REFERENCE.SOURCE.eq("ONLINE"));
     }
 
     private void collectOnlinePrices(LocalDate priceDate) {

@@ -26,6 +26,7 @@ public class LinkedProductQueryRepository {
         return dslContext
                 .select(
                         PRODUCT.ID,
+                        PRODUCT.ITEM_ID,
                         PRODUCT_SOURCE_CODE.CODE,
                         PRODUCT_SOURCE_CODE.GRADE,
                         PRODUCT.AMOUNT,
@@ -47,6 +48,7 @@ public class LinkedProductQueryRepository {
 
     public record LinkedProduct(
             long id,
+            long itemId,
             String code,
             String grade,
             BigDecimal amount,

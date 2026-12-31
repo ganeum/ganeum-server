@@ -2,6 +2,7 @@ package com.ganeum.catalog.repository.query;
 
 import static com.ganeum.global.jooq.Tables.ITEM;
 import static com.ganeum.global.jooq.Tables.ITEM_ALIAS;
+import static com.ganeum.global.jooq.Tables.ITEM_JUDGE_BAND;
 import static com.ganeum.global.jooq.Tables.ITEM_REFERENCE;
 import static com.ganeum.global.jooq.Tables.ITEM_TREND_POINT;
 
@@ -74,6 +75,14 @@ public class ItemReferenceQueryRepository {
                 .orderBy(ITEM_REFERENCE.AS_OF.desc())
                 .limit(1)
                 .fetchOptional(Records.mapping(LatestReference::new));
+    }
+
+    public Optional<BigDecimal> findBandPercent(long itemId, ProductSource source) {
+        return dslContext
+                .select(ITEM_JUDGE_BAND.BAND_PCT)
+                .from(ITEM_JUDGE_BAND)
+                .where(ITEM_JUDGE_BAND.ITEM_ID.eq(itemId), ITEM_JUDGE_BAND.SOURCE.eq(source.name()))
+                .fetchOptional(ITEM_JUDGE_BAND.BAND_PCT);
     }
 
     public boolean hasTrend(long itemId, String trendSource) {

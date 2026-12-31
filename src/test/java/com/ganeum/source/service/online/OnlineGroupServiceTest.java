@@ -32,7 +32,6 @@ class OnlineGroupServiceTest extends IntegrationTestSupport {
     static final long RAMEN = 115L;
     static final long CUP_RAMEN = 154L;
     static final long BIG_BOWL_PRODUCT = 255L;
-    static final long SHIN_RAMEN_PRODUCT = 79L;
 
     @Autowired
     OnlineGroupService onlineGroupService;
@@ -86,8 +85,8 @@ class OnlineGroupServiceTest extends IntegrationTestSupport {
     @Test
     @DisplayName("이름과 한 개 용량이 같은 참가격 상품이 있으면 판매글이 하나여도 승인 없이 연결하고, 바뀐 것이 없으면 카탈로그 버전을 올리지 않는다")
     void linksToExistingProduct() {
-        // given: 신라면(5개입)은 참가격에 한 개 용량이 없어서 이름만으로 잇는다
-        saveListings("농심 신라면 큰사발면 114g 16개", "신라면 120g 5개");
+        // given
+        saveListings("농심 신라면 큰사발면 114g 16개");
 
         // when: 바뀐 것이 없는 날에도 한 번 더 돈다
         onlineGroupService.groupListings();
@@ -99,9 +98,26 @@ class OnlineGroupServiceTest extends IntegrationTestSupport {
                         .from(PRODUCT_SOURCE_CODE)
                         .where(PRODUCT_SOURCE_CODE.SOURCE.eq("ONLINE"))
                         .fetch(PRODUCT_SOURCE_CODE.PRODUCT_ID))
-                .containsExactlyInAnyOrder(BIG_BOWL_PRODUCT, SHIN_RAMEN_PRODUCT);
+                .containsExactly(BIG_BOWL_PRODUCT);
         assertThat(dslContext.fetchCount(PRODUCT, PRODUCT.ORIGIN.eq("ONLINE"))).isZero();
         assertThat(dslContext.fetchCount(CATALOG_VERSION)).isOne();
+    }
+
+    @Test
+    @DisplayName("이름이 같은 상품에 한 개 용량이 없으면, 판매글의 무게가 한 개 무게인지 전체 무게인지 알 수 없어서 연결하지 않는다")
+    void waitsWhenProductHasNoPieceSize() {
+        // given: 신라면(5개입)에는 한 개 용량이 없다
+        saveListings("신라면 120g 5개", "신라면 600g");
+
+        // when
+        onlineGroupService.groupListings();
+
+        // then
+        assertThat(dslContext.selectFrom(ONLINE_GROUP).fetch()).hasSize(2).allSatisfy(group -> {
+            assertThat(group.getStatus()).isEqualTo("WAITING");
+            assertThat(group.getWaitingReason()).isEqualTo("NO_PIECE_SIZE");
+            assertThat(linkedProductIds(group.getId())).isEmpty();
+        });
     }
 
     @Test

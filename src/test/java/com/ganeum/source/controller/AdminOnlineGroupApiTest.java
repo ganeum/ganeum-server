@@ -7,6 +7,7 @@ import static com.ganeum.global.jooq.Tables.PRODUCT;
 import static com.ganeum.global.jooq.Tables.PRODUCT_REFERENCE;
 import static com.ganeum.global.jooq.Tables.PRODUCT_SOURCE_CODE;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -492,6 +493,27 @@ class AdminOnlineGroupApiTest extends IntegrationTestSupport {
         link(groupId, EGG_PRODUCT, choicesOf(listingIds)).andExpect(status().isBadRequest());
         assertThat(dslContext.fetchCount(ONLINE_GROUP, ONLINE_GROUP.STATUS.eq("LINKED")))
                 .isZero();
+    }
+
+    @Test
+    @DisplayName("한 개 용량이 없는 상품과 이름이 같은 묶음은 판매글이 하나여도 목록에 나오고, 묶음 수를 고쳐 연결하면 묶음 가격이 그대로 기준가가 된다")
+    void linksGroupWithoutPieceSize() throws Exception {
+        // given: 5개 묶음의 전체 무게만 적은 판매글이다
+        saveListing(500, "신라면 600g", 5500);
+        onlineGroupService.groupListings();
+
+        // when
+        ResultActions listResponse = send(get(GROUPS).param("approvable", "false"));
+
+        // then
+        listResponse.andExpect(status().isOk()).andExpect(jsonPath("$.data.items[*].name", hasItem("신라면")));
+
+        // when: 묶음 수를 5로 고쳐서 신라면(5개입)에 연결한다
+        ResultActions linkResponse = link(groupId("신라면"), SHIN_RAMEN_PRODUCT, choicesOf(listingIds("신라면")));
+
+        // then
+        linkResponse.andExpect(status().isNoContent());
+        assertThat(onlinePrices()).containsExactly(5500);
     }
 
     @Test

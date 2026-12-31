@@ -135,34 +135,43 @@ public class OnlineGroupService {
         }
 
         private void check(UncheckedGroup group) {
-            List<SizedProduct> sameProducts = findSameProducts(group);
+            List<SizedProduct> namesakes = findNamesakes(group);
+            // 온라인 가격은 한 개 값으로 비교하므로 묶음 수만 다른 상품에는 모두 연결한다.
+            List<SizedProduct> sameProducts = namesakes.stream()
+                    .filter(product -> isSameSize(product, group.name()))
+                    .toList();
             if (!sameProducts.isEmpty()) {
                 sameProducts.forEach(product -> link(product.id(), group));
                 linkedGroupIds.add(group.id());
                 return;
             }
-            WaitingReason waitingReason = WaitingReason.of(
-                    items.get(group.itemId()), group.name(), listings.getOrDefault(group.id(), List.of()));
             waitingGroupIds
-                    .computeIfAbsent(waitingReason, reason -> new ArrayList<>())
+                    .computeIfAbsent(findWaitingReason(group, namesakes), reason -> new ArrayList<>())
                     .add(group.id());
         }
 
-        // 온라인 가격은 한 개 값으로 비교하므로 묶음 수만 다른 상품에는 모두 연결한다.
-        private List<SizedProduct> findSameProducts(UncheckedGroup group) {
+        private List<SizedProduct> findNamesakes(UncheckedGroup group) {
             return productsByItem.getOrDefault(group.itemId(), List.of()).stream()
                     .filter(product -> ListingNameReader.clean(product.cleanName())
                             .equals(group.name().cleanName()))
-                    .filter(product -> isSameSize(product, group.name()))
                     .toList();
         }
 
-        // 참가격에는 「신라면(5개입)」처럼 한 개 용량이 없는 상품이 있어서 이름만 비교한다.
         private static boolean isSameSize(SizedProduct product, ListingName name) {
-            if (product.unit() == AmountUnit.EA && product.amount().compareTo(BigDecimal.ONE) == 0) {
-                return true;
-            }
             return product.unit() == name.unit() && product.amount().compareTo(name.amount()) == 0;
+        }
+
+        private WaitingReason findWaitingReason(UncheckedGroup group, List<SizedProduct> namesakes) {
+            if (namesakes.stream().anyMatch(GroupChecker::hasNoPieceSize)) {
+                return WaitingReason.NO_PIECE_SIZE;
+            }
+            return WaitingReason.of(
+                    items.get(group.itemId()), group.name(), listings.getOrDefault(group.id(), List.of()));
+        }
+
+        // 참가격의 「신라면(5개입)」은 용량이 5개로만 적혀 있어서, 나누면 한 개에 1개가 된다.
+        private static boolean hasNoPieceSize(SizedProduct product) {
+            return product.unit() == AmountUnit.EA && product.amount().compareTo(BigDecimal.ONE) == 0;
         }
 
         private void link(long productId, UncheckedGroup group) {

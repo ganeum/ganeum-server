@@ -263,7 +263,7 @@ public class OnlineGroupQueryRepository {
                 .from(ONLINE_GROUP);
     }
 
-    // 관리자가 되돌린 묶음은 판매글을 빼서 5개보다 적어졌어도 다시 보여 준다.
+    // 관리자가 되돌린 묶음과 이미 있는 상품에 연결할 수 있는 묶음은 판매글이 5개보다 적어도 보여 준다.
     private static Condition isWorthChecking() {
         return ONLINE_GROUP
                 .STATUS
@@ -271,7 +271,8 @@ public class OnlineGroupQueryRepository {
                 .and(ONLINE_GROUP
                         .LISTING_COUNT
                         .ge(WaitingReason.MIN_LISTINGS)
-                        .or(ONLINE_GROUP.WAITING_REASON.eq(WaitingReason.REOPENED.name())));
+                        .or(ONLINE_GROUP.WAITING_REASON.in(
+                                WaitingReason.REOPENED.name(), WaitingReason.NO_PIECE_SIZE.name())));
     }
 
     private static Condition isUnchecked() {

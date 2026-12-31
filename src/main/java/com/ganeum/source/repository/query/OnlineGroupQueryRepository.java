@@ -8,6 +8,7 @@ import static com.ganeum.global.jooq.Tables.ONLINE_LISTING;
 import static com.ganeum.global.jooq.Tables.ONLINE_LISTING_ITEM;
 import static com.ganeum.global.jooq.Tables.ONLINE_PRICE;
 import static com.ganeum.global.jooq.Tables.PRODUCT;
+import static org.jooq.impl.DSL.coalesce;
 import static org.jooq.impl.DSL.field;
 import static org.jooq.impl.DSL.noCondition;
 import static org.jooq.impl.DSL.select;
@@ -18,6 +19,7 @@ import com.ganeum.source.dto.OnlineGroupResponse.Product;
 import com.ganeum.source.online.GroupedListing;
 import com.ganeum.source.online.ItemCandidate;
 import com.ganeum.source.online.ListingName;
+import com.ganeum.source.online.SizedProduct;
 import com.ganeum.source.online.WaitingReason;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -161,8 +163,8 @@ public class OnlineGroupQueryRepository {
                         PRODUCT.ID,
                         PRODUCT.ITEM_ID,
                         PRODUCT.CLEAN_NAME,
-                        PRODUCT.AMOUNT,
-                        PRODUCT.AMOUNT_UNIT,
+                        coalesce(PRODUCT.PIECE_AMOUNT, PRODUCT.AMOUNT.div(PRODUCT.PACK_COUNT)),
+                        coalesce(PRODUCT.PIECE_UNIT, PRODUCT.AMOUNT_UNIT),
                         PRODUCT.PACK_COUNT)
                 .from(PRODUCT)
                 .where(PRODUCT.RETIRED.isFalse(), PRODUCT.AMOUNT.isNotNull())
@@ -171,8 +173,9 @@ public class OnlineGroupQueryRepository {
                         product.value1(),
                         product.value2(),
                         product.value3(),
-                        product.value4().divide(BigDecimal.valueOf(product.value6()), 2, RoundingMode.HALF_UP),
-                        AmountUnit.valueOf(product.value5())));
+                        product.value4().setScale(2, RoundingMode.HALF_UP),
+                        AmountUnit.valueOf(product.value5()),
+                        product.value6()));
     }
 
     public List<WaitingGroup> findWaitingPage(Boolean approvable, ListingCountCursor after, int limit) {
@@ -314,7 +317,4 @@ public class OnlineGroupQueryRepository {
     public record UnreadListing(long id, String name, List<String> itemCodes) {}
 
     public record UncheckedGroup(long id, long itemId, ListingName name, int listingCount) {}
-
-    /** @param amount 전체 용량이 아니라 한 개 용량 */
-    public record SizedProduct(long id, long itemId, String cleanName, BigDecimal amount, AmountUnit unit) {}
 }

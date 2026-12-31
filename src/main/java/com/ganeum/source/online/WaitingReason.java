@@ -13,7 +13,7 @@ import lombok.RequiredArgsConstructor;
 @Getter
 @RequiredArgsConstructor
 public enum WaitingReason {
-    NO_PIECE_SIZE("이름이 같은 상품이 있지만 그 상품의 한 개 용량을 몰라요. 묶음 수를 확인하고 연결해 주세요."),
+    NO_PIECE_SIZE("이름이 같은 상품이 있지만 한 개 용량인지 묶음 전체의 용량인지 몰라요. 묶음 수를 확인하고 연결해 주세요."),
     FEW_LISTINGS("판매글이 적어요."),
     KAMIS_ITEM("KAMIS 가격으로 판정하는 품목이라 어느 부위나 등급인지 확인해야 해요."),
     OTHER_UNIT("품목을 비교하는 단위와 용량의 단위가 달라요."),

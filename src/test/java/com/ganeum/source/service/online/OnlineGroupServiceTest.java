@@ -12,6 +12,7 @@ import com.ganeum.IntegrationTestSupport;
 import com.ganeum.catalog.CatalogFixture;
 import com.ganeum.source.repository.bulk.OnlinePriceBulkRepository;
 import com.ganeum.source.repository.bulk.OnlinePriceBulkRepository.ListingPrice;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -32,6 +33,7 @@ class OnlineGroupServiceTest extends IntegrationTestSupport {
     static final long RAMEN = 115L;
     static final long CUP_RAMEN = 154L;
     static final long BIG_BOWL_PRODUCT = 255L;
+    static final long SHIN_RAMEN_PRODUCT = 79L;
 
     @Autowired
     OnlineGroupService onlineGroupService;
@@ -57,12 +59,12 @@ class OnlineGroupServiceTest extends IntegrationTestSupport {
     void clearGroupNeedsApproval() {
         // given
         saveListings(
-                "오뚜기 열라면 120g",
-                "오뚜기 열라면 120g 5개",
-                "오뚜기 열라면 120g*20",
-                "【오뚜기】 열라면 오뚜기 120g",
-                "오뚜기 열라면 120g 40개",
-                "오뚜기 열라면(120g) 10개");
+                "오뚜기 도전 라면 120g",
+                "오뚜기 도전 라면 120g 5개",
+                "오뚜기 도전 라면 120g*20",
+                "【오뚜기】 도전 라면 오뚜기 120g",
+                "오뚜기 도전 라면 120g 40개",
+                "오뚜기 도전 라면(120g) 10개");
 
         // when
         onlineGroupService.groupListings();
@@ -71,7 +73,7 @@ class OnlineGroupServiceTest extends IntegrationTestSupport {
         assertThat(dslContext.fetchSingle(ONLINE_GROUP, ONLINE_GROUP.WAITING_REASON.eq("NEEDS_APPROVAL")))
                 .satisfies(group -> {
                     assertThat(group.getItemId()).isEqualTo(RAMEN);
-                    assertThat(group.getName()).isEqualTo("오뚜기 열라면");
+                    assertThat(group.getName()).isEqualTo("오뚜기 도전 라면");
                     assertThat(group.getAmount()).isEqualByComparingTo("120");
                     assertThat(group.getStatus()).isEqualTo("WAITING");
                     assertThat(group.getListingCount()).isEqualTo(5);
@@ -121,6 +123,48 @@ class OnlineGroupServiceTest extends IntegrationTestSupport {
     }
 
     @Test
+    @DisplayName("상품에 한 개 용량을 적어 두면 제조사가 붙은 판매글과 묶음 전체의 무게만 적은 판매글도 연결하고, 나중에 나온 판매글도 똑같이 읽는다")
+    void linksByPieceSize() {
+        // given: 신라면(5개입)의 한 개 용량은 120g이다
+        savePieceSizeOfShinRamen();
+        saveListings("농심 신라면 120g 20개", "신라면 600g");
+
+        // when
+        onlineGroupService.groupListings();
+
+        // then
+        assertThat(dslContext.selectFrom(ONLINE_GROUP).fetch())
+                .hasSize(2)
+                .allSatisfy(group -> assertThat(linkedProductIds(group.getId())).containsExactly(SHIN_RAMEN_PRODUCT));
+        assertThat(parsedPacks()).containsExactlyInAnyOrder(20, 5);
+
+        // when: 다음 날 같은 상품을 두 묶음 파는 글이 나왔다
+        saveListing(RAMEN_CODE, 500, "신라면 600g 2개");
+        onlineGroupService.groupListings();
+
+        // then
+        assertThat(dslContext.fetchCount(ONLINE_GROUP)).isEqualTo(2);
+        assertThat(parsedPacks()).containsExactlyInAnyOrder(20, 5, 10);
+    }
+
+    @Test
+    @DisplayName("전체 무게와 개수가 함께 적혀 있으면 새 상품으로 승인하지 않고 관리자가 묶음 수를 확인하게 한다")
+    void waitsWhenWholePackIsAmbiguous() {
+        // given: 600g이 다섯 개의 무게인지 한 개의 무게인지 알 수 없다
+        savePieceSizeOfShinRamen();
+        saveListings("신라면 600g 5개");
+
+        // when
+        onlineGroupService.groupListings();
+
+        // then
+        assertThat(dslContext.fetchSingle(ONLINE_GROUP)).satisfies(group -> {
+            assertThat(group.getWaitingReason()).isEqualTo("NO_PIECE_SIZE");
+            assertThat(linkedProductIds(group.getId())).isEmpty();
+        });
+    }
+
+    @Test
     @DisplayName("혼합 세트와 규격을 읽을 수 없는 판매글, 가늠 품목이 아닌 판매글은 묶지 않는다")
     void excludesUnreadableListings() {
         // given
@@ -144,7 +188,7 @@ class OnlineGroupServiceTest extends IntegrationTestSupport {
     @DisplayName("판매글이 모자라면 기다리다가 5개가 되면 승인할 묶음이 된다")
     void needsApprovalWhenListingsGrow() {
         // given
-        saveListings("오뚜기 열라면 120g", "오뚜기 열라면 120g 5개", "오뚜기 열라면 120g 10개", "오뚜기 열라면 120g 20개");
+        saveListings("오뚜기 도전 라면 120g", "오뚜기 도전 라면 120g 5개", "오뚜기 도전 라면 120g 10개", "오뚜기 도전 라면 120g 20개");
 
         // when: 판매글이 4개다
         onlineGroupService.groupListings();
@@ -153,7 +197,7 @@ class OnlineGroupServiceTest extends IntegrationTestSupport {
         assertThat(dslContext.fetchSingle(ONLINE_GROUP).getWaitingReason()).isEqualTo("FEW_LISTINGS");
 
         // when: 다음 날 하나가 더 나왔다
-        saveListing(RAMEN_CODE, 500, "오뚜기 열라면 120g 40개");
+        saveListing(RAMEN_CODE, 500, "오뚜기 도전 라면 120g 40개");
         onlineGroupService.groupListings();
 
         // then
@@ -164,7 +208,7 @@ class OnlineGroupServiceTest extends IntegrationTestSupport {
     @DisplayName("다른 배치가 판매글을 더하고 있는 묶음은 판단하지 않고 다음에 확인한다")
     void skipsGroupBeingChanged() throws Exception {
         // given: 다시 확인할 묶음이 하나 있다
-        saveListings("오뚜기 열라면 120g");
+        saveListings("오뚜기 도전 라면 120g");
         onlineGroupService.groupListings();
         dslContext.update(ONLINE_GROUP).setNull(ONLINE_GROUP.WAITING_REASON).execute();
 
@@ -192,7 +236,7 @@ class OnlineGroupServiceTest extends IntegrationTestSupport {
         onlineGroupService.groupListings();
 
         // when: 판매자가 같은 번호로 다른 상품을 판다
-        saveListing(RAMEN_CODE, 1, "오뚜기 열라면 120g 5개");
+        saveListing(RAMEN_CODE, 1, "오뚜기 도전 라면 120g 5개");
         onlineGroupService.groupListings();
 
         // then
@@ -205,6 +249,15 @@ class OnlineGroupServiceTest extends IntegrationTestSupport {
                                 .containsExactly(BIG_BOWL_PRODUCT),
                         later ->
                                 assertThat(linkedProductIds(later.getGroupId())).isEmpty());
+    }
+
+    private void savePieceSizeOfShinRamen() {
+        dslContext
+                .update(PRODUCT)
+                .set(PRODUCT.PIECE_AMOUNT, BigDecimal.valueOf(120))
+                .set(PRODUCT.PIECE_UNIT, "G")
+                .where(PRODUCT.ID.eq(SHIN_RAMEN_PRODUCT))
+                .execute();
     }
 
     private void saveListings(String... names) {

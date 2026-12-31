@@ -13,6 +13,7 @@ import com.ganeum.source.service.CollectionService;
 import com.ganeum.source.service.FetchParams;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -116,6 +117,44 @@ class KamisPriceCollectTest extends IntegrationTestSupport {
         assertThat(sourceFetch.getStatus()).isEqualTo(FetchStatus.FAILED);
         assertThat(sourceFetch.getError()).contains("3건 가운데 1건");
         assertThat(sourceFetch.getRowCount()).isOne();
+    }
+
+    @Test
+    @DisplayName("쪽을 넘기는 사이에 순서가 바뀌어 같은 행이 두 번 오면, 빠진 행이 없을 때까지 다시 받는다")
+    void readsAgainWhenPagesOverlap() {
+        // given: 처음에는 두 쪽 모두 쌀이 오고, 다시 받으면 두 번째 쪽에 소고기가 온다
+        AtomicInteger requestCount = new AtomicInteger();
+        SOURCE_API.respond(PRICES, query -> {
+            if (requestCount.incrementAndGet() == 4) {
+                return prices(2, BEEF);
+            }
+            return prices(2, RICE);
+        });
+
+        // when
+        SourceFetch sourceFetch = collect();
+
+        // then
+        assertThat(sourceFetch.getStatus()).isEqualTo(FetchStatus.SUCCEEDED);
+        assertThat(sourceFetch.getRowCount()).isEqualTo(2);
+        assertThat(sourceFetch.getSkippedCount()).isZero();
+        assertThat(SOURCE_API.receivedRequests()).hasSize(4);
+    }
+
+    @Test
+    @DisplayName("세 번 받아도 같은 행만 오면 받은 행은 남기고 실패로 끝낸다")
+    void repeatedOverlapFails() {
+        // given
+        SOURCE_API.respond(PRICES, query -> prices(2, RICE));
+
+        // when
+        SourceFetch sourceFetch = collect();
+
+        // then
+        assertThat(sourceFetch.getStatus()).isEqualTo(FetchStatus.FAILED);
+        assertThat(sourceFetch.getError()).contains("2건 가운데 서로 다른 행이 1건");
+        assertThat(sourceFetch.getRowCount()).isOne();
+        assertThat(SOURCE_API.receivedRequests()).hasSize(6);
     }
 
     @Test

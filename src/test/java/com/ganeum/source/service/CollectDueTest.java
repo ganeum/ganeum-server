@@ -39,7 +39,7 @@ class CollectDueTest extends IntegrationTestSupport {
     SourceFetchRepository sourceFetchRepository;
 
     @Test
-    @DisplayName("하나가 실패하면 멈추고, 다음에는 실패한 기간부터 이어서 받는다")
+    @DisplayName("하나가 실패하면 멈추고, 다음에는 최근 2주를 받은 뒤 실패한 기간부터 이어서 받는다")
     void resumesFromFailedPeriod() {
         // given: 1년치를 나눠 받다가 세 번째 기간에서 출처가 멈춘다
         AtomicInteger callCount = new AtomicInteger();
@@ -64,10 +64,11 @@ class CollectDueTest extends IntegrationTestSupport {
 
         // then
         List<SourceFetch> fetches = fetches();
-        assertThat(fetches).hasSize(13);
-        assertThat(fetches.get(3).getParams()).isEqualTo(fetches.get(2).getParams());
+        assertThat(fetches).hasSize(15);
+        assertThat(fetches.get(3).getParams()).isEqualTo(fetches.get(0).getParams());
+        assertThat(fetches.get(4).getParams()).isEqualTo(fetches.get(2).getParams());
         assertThat(fetches.getLast().getParams())
-                .contains(LocalDate.now(ZoneId.of("Asia/Seoul")).minusDays(1).toString());
+                .contains(LocalDate.now(ZoneId.of("Asia/Seoul")).minusDays(15).toString());
     }
 
     @Test

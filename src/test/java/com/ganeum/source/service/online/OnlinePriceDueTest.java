@@ -50,6 +50,6 @@ class OnlinePriceDueTest {
     }
 
     private static FetchAttempt attempt(LocalDate priceDate, boolean succeeded, boolean received) {
-        return new FetchAttempt(priceDate, Instant.EPOCH, succeeded, received);
+        return new FetchAttempt(priceDate, priceDate, Instant.EPOCH, succeeded, received);
     }
 }

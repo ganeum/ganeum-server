@@ -67,6 +67,6 @@ class ChamgagyeokPriceDueTest {
 
     private static FetchAttempt attempt(LocalDate surveyDate, LocalDate triedOn, boolean succeeded) {
         Instant startedAt = Instant.parse(triedOn.minusDays(1) + "T20:00:00Z");
-        return new FetchAttempt(surveyDate, startedAt, succeeded, true);
+        return new FetchAttempt(surveyDate, surveyDate, startedAt, succeeded, true);
     }
 }

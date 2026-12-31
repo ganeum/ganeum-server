@@ -33,9 +33,11 @@ public class SourceFetchQueryRepository {
     private final DSLContext dslContext;
 
     public List<FetchAttempt> findAttempts(FetchSource source) {
+        Field<String> firstDate = jsonGetAttributeAsText(SOURCE_FETCH.PARAMS, "from");
         Field<String> lastDate = jsonGetAttributeAsText(SOURCE_FETCH.PARAMS, "to");
         return dslContext
                 .select(
+                        firstDate,
                         lastDate,
                         SOURCE_FETCH.STATUS,
                         SOURCE_FETCH.STARTED_AT,
@@ -46,9 +48,10 @@ public class SourceFetchQueryRepository {
                 .and(lastDate.isNotNull())
                 .fetch(attempt -> new FetchAttempt(
                         LocalDate.parse(attempt.value1()),
-                        attempt.value3().toInstant(ZoneOffset.UTC),
-                        attempt.value2().equals(FetchStatus.SUCCEEDED.name()),
-                        attempt.value4() + attempt.value5() > 0));
+                        LocalDate.parse(attempt.value2()),
+                        attempt.value4().toInstant(ZoneOffset.UTC),
+                        attempt.value3().equals(FetchStatus.SUCCEEDED.name()),
+                        attempt.value5() + attempt.value6() > 0));
     }
 
     public List<SourceFetchDetails> findPage(FetchSource source, FetchStatus status, long beforeId, int limit) {
@@ -134,5 +137,6 @@ public class SourceFetchQueryRepository {
             Instant finishedAt,
             boolean retryable) {}
 
-    public record FetchAttempt(LocalDate lastDate, Instant startedAt, boolean succeeded, boolean received) {}
+    public record FetchAttempt(
+            LocalDate firstDate, LocalDate lastDate, Instant startedAt, boolean succeeded, boolean received) {}
 }

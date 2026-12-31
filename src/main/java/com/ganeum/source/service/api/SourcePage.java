@@ -7,7 +7,7 @@ import java.util.function.IntFunction;
 
 public record SourcePage(int totalCount, List<SourceRecord> records) {
 
-    public static void readAll(IntFunction<SourcePage> getPage, Consumer<List<SourceRecord>> consumer) {
+    public static int readAll(IntFunction<SourcePage> getPage, Consumer<List<SourceRecord>> consumer) {
         int receivedCount = 0;
         int pageNumber = 1;
         SourcePage page;
@@ -20,5 +20,6 @@ public record SourcePage(int totalCount, List<SourceRecord> records) {
             receivedCount += page.records().size();
             pageNumber++;
         } while (receivedCount < page.totalCount());
+        return receivedCount;
     }
 }

@@ -38,8 +38,8 @@ class KamisClient {
         this.jsonMapper = jsonMapper;
     }
 
-    void readPrices(LocalDate from, LocalDate to, Consumer<List<SourceRecord>> consumer) {
-        SourcePage.readAll(pageNumber -> getPrices(from, to, pageNumber), consumer);
+    int readPrices(LocalDate from, LocalDate to, Consumer<List<SourceRecord>> consumer) {
+        return SourcePage.readAll(pageNumber -> getPrices(from, to, pageNumber), consumer);
     }
 
     private SourcePage getPrices(LocalDate from, LocalDate to, int pageNumber) {

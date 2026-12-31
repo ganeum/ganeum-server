@@ -73,5 +73,19 @@ public class KamisPriceBulkRepository {
             String unit,
             int price,
             Integer convertedPrice,
-            Instant registeredAt) {}
+            Instant registeredAt) {
+
+        public KamisPriceKey key() {
+            return new KamisPriceKey(surveyDate, itemCode, varietyCode, gradeCode, regionCode, marketCode);
+        }
+    }
+
+    /** kamis_price의 유일 키와 같아야 한다. */
+    public record KamisPriceKey(
+            LocalDate surveyDate,
+            String itemCode,
+            String varietyCode,
+            String gradeCode,
+            String regionCode,
+            String marketCode) {}
 }

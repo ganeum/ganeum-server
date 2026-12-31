@@ -106,6 +106,32 @@ class OnlineGroupServiceTest extends IntegrationTestSupport {
     }
 
     @Test
+    @DisplayName("브랜드가 【】에만 있고 뜻을 바꾸지 않는 말이 붙은 판매글도 연결하고, 모르는 회사나 다른 맛, 다른 용량의 판매글은 연결하지 않는다")
+    void linksDespitePlainExtraWords() {
+        // given
+        saveListings(
+                "【농심】 컵라면 신라면 큰사발면 야식 114g 16개",
+                "【면나라】 컵라면 신라면 큰사발면 야식 114g 16개",
+                "농심 신라면 큰사발면 김치맛 114g 16개",
+                "농심 신라면 큰사발면 야식 120g 16개");
+
+        // when
+        onlineGroupService.groupListings();
+
+        // then
+        assertThat(dslContext.selectFrom(ONLINE_GROUP).orderBy(ONLINE_GROUP.ID).fetch())
+                .satisfiesExactly(
+                        linked -> {
+                            assertThat(linkedProductIds(linked.getId())).containsExactly(BIG_BOWL_PRODUCT);
+                            assertThat(linked.getListingCount()).isOne();
+                        },
+                        unknownMaker ->
+                                assertThat(unknownMaker.getWaitingReason()).isEqualTo("FEW_LISTINGS"),
+                        otherTaste -> assertThat(otherTaste.getWaitingReason()).isEqualTo("FEW_LISTINGS"),
+                        otherSize -> assertThat(otherSize.getWaitingReason()).isEqualTo("FEW_LISTINGS"));
+    }
+
+    @Test
     @DisplayName("이름이 같은 상품에 한 개 용량이 없으면, 판매글의 무게가 한 개 무게인지 전체 무게인지 알 수 없어서 연결하지 않는다")
     void waitsWhenProductHasNoPieceSize() {
         // given: 신라면(5개입)에는 한 개 용량이 없다

@@ -4,8 +4,6 @@ import java.math.BigDecimal;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
-import java.util.regex.MatchResult;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -33,7 +31,6 @@ public enum WaitingReason {
     private static final int MIN_NAME_LENGTH_BESIDE_ITEM = 2;
     // 실제 묶음의 95%는 한 개 값의 차이가 세 배보다 작다.
     private static final BigDecimal MAX_PRICE_RATIO = BigDecimal.valueOf(3);
-    private static final Pattern BRAND = Pattern.compile("【([^】]*)】");
 
     private final String description;
 
@@ -93,9 +90,6 @@ public enum WaitingReason {
     }
 
     private static Set<String> markedBrandsIn(List<String> listingNames) {
-        return listingNames.stream()
-                .flatMap(listingName -> BRAND.matcher(listingName).results())
-                .map((MatchResult brand) -> brand.group(1))
-                .collect(Collectors.toSet());
+        return listingNames.stream().flatMap(KnownBrands::marksIn).collect(Collectors.toSet());
     }
 }

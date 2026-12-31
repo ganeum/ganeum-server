@@ -162,14 +162,14 @@ public class OnlineGroupQueryRepository {
                 .select(
                         PRODUCT.ID,
                         PRODUCT.ITEM_ID,
-                        PRODUCT.CLEAN_NAME,
+                        PRODUCT.NAME,
                         coalesce(PRODUCT.PIECE_AMOUNT, PRODUCT.AMOUNT.div(PRODUCT.PACK_COUNT)),
                         coalesce(PRODUCT.PIECE_UNIT, PRODUCT.AMOUNT_UNIT),
                         PRODUCT.PACK_COUNT)
                 .from(PRODUCT)
                 .where(PRODUCT.RETIRED.isFalse(), PRODUCT.AMOUNT.isNotNull())
                 .orderBy(PRODUCT.ID)
-                .fetch(product -> new SizedProduct(
+                .fetch(product -> SizedProduct.of(
                         product.value1(),
                         product.value2(),
                         product.value3(),

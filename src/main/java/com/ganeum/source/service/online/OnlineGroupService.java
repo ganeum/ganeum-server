@@ -7,6 +7,7 @@ import com.ganeum.source.entity.FetchSource;
 import com.ganeum.source.online.ExcludedReason;
 import com.ganeum.source.online.GroupedListing;
 import com.ganeum.source.online.ItemCandidate;
+import com.ganeum.source.online.ListingName;
 import com.ganeum.source.online.ListingNameReader;
 import com.ganeum.source.online.SizedProduct;
 import com.ganeum.source.online.WaitingReason;
@@ -90,8 +91,13 @@ public class OnlineGroupService {
                 .map(item -> ListingReading.of(
                         listing.id(),
                         item.id(),
-                        SizedProduct.splitWholePack(reading.name(), productsByItem.getOrDefault(item.id(), List.of()))))
+                        nameAfterProducts(
+                                listing.name(), reading.name(), productsByItem.getOrDefault(item.id(), List.of()))))
                 .orElseGet(() -> ListingReading.excluded(listing.id(), ExcludedReason.UNCLEAR_ITEM));
+    }
+
+    private static ListingName nameAfterProducts(String listingName, ListingName name, List<SizedProduct> products) {
+        return SizedProduct.splitWholePack(SizedProduct.addMarkedBrand(name, listingName, products), products);
     }
 
     private void checkGroups(Map<String, List<ItemCandidate>> candidatesByCode) {
@@ -145,9 +151,9 @@ public class OnlineGroupService {
         private void check(UncheckedGroup group) {
             List<SizedProduct> namesakes = findNamesakes(group);
             // 온라인 가격은 한 개 값으로 비교하므로 묶음 수만 다른 상품에는 모두 연결한다.
-            List<SizedProduct> sameProducts = namesakes.stream()
+            List<SizedProduct> sameProducts = SizedProduct.findMostSpecific(namesakes.stream()
                     .filter(product -> product.isSameSize(group.name()))
-                    .toList();
+                    .toList());
             if (!sameProducts.isEmpty()) {
                 sameProducts.forEach(product -> link(product.id(), group));
                 linkedGroupIds.add(group.id());
@@ -160,7 +166,7 @@ public class OnlineGroupService {
 
         private List<SizedProduct> findNamesakes(UncheckedGroup group) {
             return productsByItem.getOrDefault(group.itemId(), List.of()).stream()
-                    .filter(product -> group.name().isNameOf(product.cleanName()))
+                    .filter(product -> product.isNamedIn(group.name()))
                     .toList();
         }
 

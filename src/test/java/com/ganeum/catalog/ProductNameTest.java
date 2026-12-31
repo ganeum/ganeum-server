@@ -25,7 +25,9 @@ class ProductNameTest {
     @DisplayName("이름에서 비교용 이름, 규격, 묶음 개수를 나눈다")
     void splitsName(String name, String cleanName, String specLabel, int packCount) {
         // when, then
-        assertThat(ProductName.of(name)).isEqualTo(new ProductName(cleanName, specLabel, packCount));
+        assertThat(ProductName.of(name))
+                .extracting(ProductName::cleanName, ProductName::specLabel, ProductName::packCount)
+                .containsExactly(cleanName, specLabel, packCount);
     }
 
     @Test
@@ -38,7 +40,8 @@ class ProductNameTest {
         assertThat(products)
                 .hasSize(529)
                 .allSatisfy(product -> assertThat(ProductName.of(product[4]))
-                        .isEqualTo(new ProductName(product[5], product[6], Integer.parseInt(product[9]))));
+                        .extracting(ProductName::cleanName, ProductName::specLabel, ProductName::packCount)
+                        .containsExactly(product[5], product[6], Integer.parseInt(product[9])));
     }
 
     private static List<String[]> migratedChamgagyeokProducts() throws IOException {

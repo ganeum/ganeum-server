@@ -1,52 +1,45 @@
 package com.ganeum.source.online;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 final class KnownBrands {
 
-    private static final String BRAND_FILE_PATH = "/online-brands.txt";
-    private static final List<List<String>> BRANDS = readFile();
+    private static final Pattern MARK = Pattern.compile("【([^】]*)】");
+    private static final List<List<String>> BRANDS = WordFile.read("/online-brands.txt");
 
     private KnownBrands() {}
 
     static long countIn(String cleanName) {
+        return findBrandsIn(cleanName).size();
+    }
+
+    static List<String> findMakersOf(String productCleanName) {
+        List<List<String>> productBrands = findBrandsIn(productCleanName);
+        if (productBrands.isEmpty()) {
+            productBrands = BRANDS;
+        }
+        return productBrands.stream().map(List::getFirst).toList();
+    }
+
+    /** 【】에는 브랜드 대신 판매자 이름도 적혀 있어서 아는 브랜드만 고른다. */
+    static Optional<String> findMarkedIn(String listingName) {
+        return marksIn(listingName)
+                .map(String::strip)
+                .filter(mark ->
+                        BRANDS.stream().anyMatch(brandNames -> brandNames.contains(ListingNameReader.clean(mark))))
+                .findFirst();
+    }
+
+    static Stream<String> marksIn(String listingName) {
+        return MARK.matcher(listingName).results().map(mark -> mark.group(1));
+    }
+
+    private static List<List<String>> findBrandsIn(String cleanName) {
         return BRANDS.stream()
                 .filter(brandNames -> brandNames.stream().anyMatch(cleanName::contains))
-                .count();
-    }
-
-    static boolean isMakerOf(String name, String productCleanName) {
-        List<List<String>> productBrands = BRANDS.stream()
-                .filter(brandNames -> brandNames.stream().anyMatch(productCleanName::contains))
                 .toList();
-        if (productBrands.isEmpty()) {
-            return isMakerIn(BRANDS, name);
-        }
-        return isMakerIn(productBrands, name);
-    }
-
-    private static boolean isMakerIn(List<List<String>> brands, String name) {
-        return brands.stream().anyMatch(brandNames -> brandNames.getFirst().equals(name));
-    }
-
-    private static List<List<String>> readFile() {
-        try (InputStream file = KnownBrands.class.getResourceAsStream(BRAND_FILE_PATH)) {
-            return new String(file.readAllBytes(), StandardCharsets.UTF_8)
-                    .lines()
-                    .filter(line -> !line.startsWith("#"))
-                    .map(line -> Arrays.stream(line.split(","))
-                            .map(ListingNameReader::clean)
-                            // 빈 이름은 모든 판매글에 들어 있는 것으로 읽힌다.
-                            .filter(brandName -> !brandName.isEmpty())
-                            .toList())
-                    .toList();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
     }
 }

@@ -97,20 +97,22 @@ class KamisPriceCollector implements SourceCollector {
     }
 
     // 쪽을 넘기는 사이에 출처의 순서가 바뀌면, 건수는 맞는데 같은 행이 두 번 오고 다른 행이 빠진다.
+    // 빠지는 행이 받을 때마다 달라서, 이번에 받은 행만 세면 전에 받은 것과 합쳐 다 채우고도 실패로 남는다.
     @Override
     public void collect(FetchParams params, FetchProgress progress) {
         Set<KamisPriceKey> receivedKeys = new HashSet<>();
         int totalCount = 0;
+        int storedCount = 0;
         try {
             for (int readCount = 1; readCount <= MAX_READS; readCount++) {
                 totalCount = readPrices(params, progress.getFetchId(), receivedKeys);
-                if (receivedKeys.size() >= totalCount) {
+                storedCount = kamisPriceBulkRepository.countPrices(params.from(), params.to());
+                if (storedCount >= totalCount) {
                     return;
                 }
-                log.warn("KAMIS가 같은 행을 두 번 보냈다: {}, 전체 {}건, 서로 다른 행 {}건", params, totalCount, receivedKeys.size());
+                log.warn("KAMIS가 같은 행을 두 번 보내 빠진 행이 있다: {}, 전체 {}건, 저장된 행 {}건", params, totalCount, storedCount);
             }
-            throw new SourceException(
-                    "%d번 받았지만 %d건 가운데 서로 다른 행이 %d건뿐이에요".formatted(MAX_READS, totalCount, receivedKeys.size()));
+            throw new SourceException("%d번 받았지만 %d건 가운데 %d건만 저장됐어요".formatted(MAX_READS, totalCount, storedCount));
         } finally {
             progress.addReceived(receivedKeys.size());
             progress.setSavedCount(kamisPriceBulkRepository.countPrices(progress.getFetchId()));

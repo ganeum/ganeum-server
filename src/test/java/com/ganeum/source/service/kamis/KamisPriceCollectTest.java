@@ -152,9 +152,42 @@ class KamisPriceCollectTest extends IntegrationTestSupport {
 
         // then
         assertThat(sourceFetch.getStatus()).isEqualTo(FetchStatus.FAILED);
-        assertThat(sourceFetch.getError()).contains("2건 가운데 서로 다른 행이 1건");
+        assertThat(sourceFetch.getError()).contains("2건 가운데 1건만 저장됐어요");
         assertThat(sourceFetch.getRowCount()).isOne();
         assertThat(SOURCE_API.receivedRequests()).hasSize(6);
+    }
+
+    @Test
+    @DisplayName("같은 행만 와도 전에 받은 행과 합쳐 빠진 행이 없으면 성공한다")
+    void succeedsWhenEarlierFetchFillsTheRest() {
+        // given: 앞의 수집은 쌀만 받고 실패했다
+        SOURCE_API.respond(PRICES, query -> prices(2, RICE));
+        collect();
+        SOURCE_API.respond(PRICES, query -> prices(2, BEEF));
+
+        // when
+        SourceFetch sourceFetch = collect();
+
+        // then
+        assertThat(sourceFetch.getStatus()).isEqualTo(FetchStatus.SUCCEEDED);
+        assertThat(sourceFetch.getRowCount()).isOne();
+        assertThat(dslContext.fetchCount(KAMIS_PRICE)).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("다른 기간에 저장된 행은 세지 않는다")
+    void ignoresRowsOutsidePeriod() {
+        // given: 12월 1일의 쌀은 받으려는 기간 밖이다
+        SOURCE_API.respond(PRICES, query -> prices(1, RICE.replace("20261224", "20261201")));
+        collectionService.collect(
+                FetchSource.KAMIS_RETAIL, FetchParams.ofDates(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 13)));
+        SOURCE_API.respond(PRICES, query -> prices(2, BEEF));
+
+        // when
+        SourceFetch sourceFetch = collect();
+
+        // then
+        assertThat(sourceFetch.getStatus()).isEqualTo(FetchStatus.FAILED);
     }
 
     @Test

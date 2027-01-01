@@ -33,6 +33,10 @@ public class KamisPriceBulkRepository {
         return dslContext.fetchCount(KAMIS_PRICE, KAMIS_PRICE.SOURCE_FETCH_ID.eq(fetchId));
     }
 
+    public int countPrices(LocalDate from, LocalDate to) {
+        return dslContext.fetchCount(KAMIS_PRICE, KAMIS_PRICE.SURVEY_DATE.between(from, to));
+    }
+
     private static KamisPriceRecord toRecord(long fetchId, KamisPrice price) {
         KamisPriceRecord record = new KamisPriceRecord();
         record.setSourceFetchId(fetchId);

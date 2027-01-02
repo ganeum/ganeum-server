@@ -8,6 +8,10 @@ spring:
   autoconfigure:
     # 아이디와 비밀번호로 로그인하지 않아서 Boot가 만드는 임시 사용자(generated password)를 끈다.
     exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
+  datasource:
+    hikari:
+      # 기본값 30초면 앱이 먼저 끊어서 503을 받지 못한다.
+      connection-timeout: 5000
   jpa:
     open-in-view: false
     hibernate:

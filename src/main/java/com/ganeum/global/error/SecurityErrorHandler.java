@@ -32,4 +32,8 @@ public class SecurityErrorHandler implements AuthenticationEntryPoint, AccessDen
             HttpServletRequest request, HttpServletResponse response, AccessDeniedException accessDeniedException) {
         handlerExceptionResolver.resolveException(request, response, null, accessDeniedException);
     }
+
+    public void handleFailure(HttpServletRequest request, HttpServletResponse response, RuntimeException exception) {
+        handlerExceptionResolver.resolveException(request, response, null, exception);
+    }
 }

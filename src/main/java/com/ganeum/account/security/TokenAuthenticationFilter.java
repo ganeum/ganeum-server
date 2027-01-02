@@ -3,6 +3,7 @@ package com.ganeum.account.security;
 import com.ganeum.account.LoginAccount;
 import com.ganeum.account.service.AccessTokenService;
 import com.ganeum.account.service.GuestTokenService;
+import com.ganeum.global.error.SecurityErrorHandler;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -11,11 +12,13 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.TransactionException;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 // 여기서 401을 내면 만료된 토큰이 붙은 로그인 요청까지 막힌다.
@@ -27,16 +30,22 @@ public class TokenAuthenticationFilter extends OncePerRequestFilter {
     private final GuestTokenService guestTokenService;
     private final AccessTokenService accessTokenService;
     private final AdminAccounts adminAccounts;
+    private final SecurityErrorHandler securityErrorHandler;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
         String authorizationHeader = request.getHeader(HttpHeaders.AUTHORIZATION);
         if (authorizationHeader != null && authorizationHeader.startsWith(BEARER_PREFIX)) {
-            findAccount(authorizationHeader.substring(BEARER_PREFIX.length()))
-                    .ifPresent(account -> SecurityContextHolder.getContext()
-                            .setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
-                                    account, null, authoritiesOf(account))));
+            try {
+                findAccount(authorizationHeader.substring(BEARER_PREFIX.length()))
+                        .ifPresent(account -> SecurityContextHolder.getContext()
+                                .setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
+                                        account, null, authoritiesOf(account))));
+            } catch (DataAccessException | TransactionException exception) {
+                securityErrorHandler.handleFailure(request, response, exception);
+                return;
+            }
         }
         filterChain.doFilter(request, response);
     }

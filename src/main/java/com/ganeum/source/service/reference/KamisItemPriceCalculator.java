@@ -2,6 +2,7 @@ package com.ganeum.source.service.reference;
 
 import com.ganeum.catalog.Quantity;
 import com.ganeum.source.reference.ItemPrice;
+import com.ganeum.source.reference.MeasuredBand.PriceGap;
 import com.ganeum.source.reference.RegionAverage;
 import com.ganeum.source.reference.RegionAverage.SurveySample;
 import com.ganeum.source.reference.SurveyQuantity;
@@ -32,8 +33,23 @@ class KamisItemPriceCalculator {
     private final KamisSampleQueryRepository kamisSampleQueryRepository;
 
     List<ItemPrice> calculate(List<KamisItemLink> links, LocalDate from, LocalDate to) {
+        return findSamples(links, from, to).entrySet().stream()
+                .flatMap(entry -> RegionAverage.of(entry.getValue()).stream()
+                        .map(average -> ItemPrice.of(
+                                entry.getKey().itemId(), entry.getKey().surveyDate(), average)))
+                .toList();
+    }
+
+    List<PriceGap> findPriceGaps(List<KamisItemLink> links, LocalDate from, LocalDate to) {
+        return findSamples(links, from, to).entrySet().stream()
+                .flatMap(entry -> RegionAverage.findMarketGaps(entry.getValue()).stream()
+                        .map(gap -> new PriceGap(entry.getKey().itemId(), gap)))
+                .toList();
+    }
+
+    private Map<ItemDate, List<SurveySample>> findSamples(List<KamisItemLink> links, LocalDate from, LocalDate to) {
         if (links.isEmpty()) {
-            return List.of();
+            return Map.of();
         }
         Map<String, List<KamisItemLink>> linksByCode =
                 links.stream().collect(Collectors.groupingBy(KamisItemLink::code));
@@ -47,11 +63,7 @@ class KamisItemPriceCalculator {
                                             new ItemDate(link.itemId(), price.surveyDate()), key -> new ArrayList<>())
                                     .add(sample)));
         }
-        return samples.entrySet().stream()
-                .flatMap(entry -> RegionAverage.of(entry.getValue()).stream()
-                        .map(average -> ItemPrice.of(
-                                entry.getKey().itemId(), entry.getKey().surveyDate(), average)))
-                .toList();
+        return samples;
     }
 
     private static Stream<KamisItemLink> findLinks(Map<String, List<KamisItemLink>> linksByCode, SurveyPrice price) {

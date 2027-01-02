@@ -1,5 +1,6 @@
 package com.ganeum.source.repository.bulk;
 
+import static com.ganeum.global.jooq.Tables.ITEM_JUDGE_BAND;
 import static com.ganeum.global.jooq.Tables.ITEM_REFERENCE;
 import static com.ganeum.global.jooq.Tables.PRODUCT;
 import static com.ganeum.global.jooq.Tables.PRODUCT_REFERENCE;
@@ -11,9 +12,11 @@ import static org.jooq.impl.DSL.select;
 import static org.jooq.impl.DSL.val;
 
 import com.ganeum.catalog.ProductSource;
+import com.ganeum.global.jooq.tables.records.ItemJudgeBandRecord;
 import com.ganeum.global.jooq.tables.records.ItemReferenceRecord;
 import com.ganeum.global.jooq.tables.records.ProductReferenceRecord;
 import com.ganeum.source.reference.ItemPrice;
+import com.ganeum.source.reference.MeasuredBand;
 import com.ganeum.source.reference.ProductReference;
 import com.ganeum.source.reference.ReferenceScope;
 import java.math.RoundingMode;
@@ -76,6 +79,22 @@ public class ReferenceBulkRepository {
                         .insertInto(ITEM_REFERENCE)
                         .set(batch.stream()
                                 .map(price -> toRecord(source, price, computedAt))
+                                .toList())
+                        .execute());
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void replaceBands(ProductSource source, ReferenceScope scope, List<MeasuredBand> bands, Instant computedAt) {
+        dslContext
+                .deleteFrom(ITEM_JUDGE_BAND)
+                .where(ITEM_JUDGE_BAND.SOURCE.eq(source.name()), isItemIn(scope, ITEM_JUDGE_BAND.ITEM_ID))
+                .execute();
+        forEachBatch(
+                bands,
+                batch -> dslContext
+                        .insertInto(ITEM_JUDGE_BAND)
+                        .set(batch.stream()
+                                .map(band -> toRecord(source, band, computedAt))
                                 .toList())
                         .execute());
     }
@@ -157,6 +176,11 @@ public class ReferenceBulkRepository {
         for (int start = 0; start < values.size(); start += BATCH_SIZE) {
             consumer.accept(values.subList(start, Math.min(start + BATCH_SIZE, values.size())));
         }
+    }
+
+    private static ItemJudgeBandRecord toRecord(ProductSource source, MeasuredBand band, Instant computedAt) {
+        return new ItemJudgeBandRecord(
+                band.itemId(), source.name(), band.percent(), band.sampleCount(), UtcDateTimes.of(computedAt));
     }
 
     private static ItemReferenceRecord toRecord(ProductSource source, ItemPrice price, Instant computedAt) {

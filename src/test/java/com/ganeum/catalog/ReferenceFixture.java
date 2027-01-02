@@ -1,6 +1,7 @@
 package com.ganeum.catalog;
 
 import static com.ganeum.global.jooq.Tables.CATALOG_VERSION;
+import static com.ganeum.global.jooq.Tables.ITEM_JUDGE_BAND;
 import static com.ganeum.global.jooq.Tables.ITEM_REFERENCE;
 import static com.ganeum.global.jooq.Tables.ITEM_TREND_POINT;
 import static com.ganeum.global.jooq.Tables.PRODUCT_REFERENCE;
@@ -103,6 +104,17 @@ public final class ReferenceFixture {
                 .set(ITEM_REFERENCE.SAMPLE_KIND, "PRODUCTS")
                 .set(ITEM_REFERENCE.SAMPLE_COUNT, 7)
                 .set(ITEM_REFERENCE.COMPUTED_AT, COMPUTED_AT)
+                .execute();
+    }
+
+    public static void saveJudgeBand(DSLContext dslContext, long itemId, ProductSource source, String percent) {
+        dslContext
+                .insertInto(ITEM_JUDGE_BAND)
+                .set(ITEM_JUDGE_BAND.ITEM_ID, itemId)
+                .set(ITEM_JUDGE_BAND.SOURCE, source.name())
+                .set(ITEM_JUDGE_BAND.BAND_PCT, new BigDecimal(percent))
+                .set(ITEM_JUDGE_BAND.SAMPLE_COUNT, 100)
+                .set(ITEM_JUDGE_BAND.COMPUTED_AT, COMPUTED_AT)
                 .execute();
     }
 

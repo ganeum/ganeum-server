@@ -3,6 +3,7 @@ package com.ganeum.source.service.reference;
 import com.ganeum.catalog.ItemPricingChanged;
 import com.ganeum.catalog.ProductSource;
 import com.ganeum.source.reference.ItemPrice;
+import com.ganeum.source.reference.MeasuredBand;
 import com.ganeum.source.reference.ProductReference;
 import com.ganeum.source.reference.ReferenceScope;
 import com.ganeum.source.repository.bulk.ReferenceBulkRepository;
@@ -12,6 +13,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -45,8 +47,13 @@ public class ReferenceService {
             ReferenceBulkRepository referenceBulkRepository,
             ChamgagyeokSampleQueryRepository chamgagyeokSampleQueryRepository,
             Clock clock) {
-        this.calculators =
-                calculators.stream().collect(Collectors.toMap(ReferenceCalculator::source, Function.identity()));
+        // 온라인은 매장 기준가와 비교해 계산하므로, ProductSource 순서대로 참가격을 먼저 계산해야 한다.
+        this.calculators = calculators.stream()
+                .collect(Collectors.toMap(
+                        ReferenceCalculator::source,
+                        Function.identity(),
+                        (first, second) -> first,
+                        () -> new EnumMap<>(ProductSource.class)));
         this.referenceBulkRepository = referenceBulkRepository;
         this.chamgagyeokSampleQueryRepository = chamgagyeokSampleQueryRepository;
         this.clock = clock;
@@ -136,10 +143,19 @@ public class ReferenceService {
                 referenceBulkRepository.replace(calculator.source(), month, references, itemPrices, clock.instant());
                 savedCount += references.size() + itemPrices.size();
             }
+            measureBands(calculator, scope.itemIds());
             log.info("{} 기준가를 계산했다: {}~{}, {}건", calculator.source(), scope.from(), scope.to(), savedCount);
         } finally {
             calculating.unlock();
         }
+    }
+
+    private void measureBands(ReferenceCalculator calculator, Set<Long> itemIds) {
+        LocalDate today = today();
+        ReferenceScope recent =
+                new ReferenceScope(today.minusDays(calculator.bandRule().days()), today, itemIds);
+        List<MeasuredBand> bands = MeasuredBand.measure(calculator.findPriceGaps(recent), calculator.bandRule());
+        referenceBulkRepository.replaceBands(calculator.source(), recent, bands, clock.instant());
     }
 
     private LocalDate today() {

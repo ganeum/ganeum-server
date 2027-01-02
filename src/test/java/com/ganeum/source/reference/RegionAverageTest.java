@@ -80,6 +80,26 @@ class RegionAverageTest {
         assertAverage(averages.get(Region.JEONNAM_GWANGJU), SampleKind.REGIONS, "2350", 2300, 2400, 2);
     }
 
+    @Test
+    @DisplayName("시장 값이 전국 평균과 벌어진 비율에는 중품, 지역 평균, 한 시장만 조사한 값을 넣지 않는다")
+    void findsMarketGaps() {
+        // given
+        List<SurveySample> marketSamples = List.of(
+                market("1101", "A", 800),
+                market("2601", "B", 1000),
+                market("3911", "C", 1200),
+                lowerGrade("1101", "A", 100));
+
+        // when, then
+        assertThat(RegionAverage.findMarketGaps(marketSamples))
+                .usingComparatorForType(BigDecimal::compareTo, BigDecimal.class)
+                .containsExactly(BigDecimal.valueOf(20), BigDecimal.ZERO, BigDecimal.valueOf(20));
+        assertThat(RegionAverage.findMarketGaps(List.of(region("1000", 2550), region("1101", 2800))))
+                .isEmpty();
+        assertThat(RegionAverage.findMarketGaps(List.of(market("1101", "A", 800))))
+                .isEmpty();
+    }
+
     private static void assertAverage(
             RegionAverage average, SampleKind sampleKind, String value, int min, int max, int count) {
         assertThat(average.sampleKind()).isEqualTo(sampleKind);

@@ -3,6 +3,9 @@ package com.ganeum.source.service.reference;
 import com.ganeum.catalog.ProductSource;
 import com.ganeum.global.region.Region;
 import com.ganeum.source.reference.BasisKind;
+import com.ganeum.source.reference.MeasuredBand.BandRule;
+import com.ganeum.source.reference.MeasuredBand.PriceGap;
+import com.ganeum.source.reference.PlausiblePrice;
 import com.ganeum.source.reference.PriceSummary;
 import com.ganeum.source.reference.ProductReference;
 import com.ganeum.source.reference.ProductReference.ReferenceKey;
@@ -12,13 +15,18 @@ import com.ganeum.source.repository.query.LinkedProductQueryRepository;
 import com.ganeum.source.repository.query.LinkedProductQueryRepository.LinkedProduct;
 import com.ganeum.source.repository.query.OnlineSampleQueryRepository;
 import com.ganeum.source.repository.query.OnlineSampleQueryRepository.ListingPrice;
+import com.ganeum.source.repository.query.StoreReferenceQueryRepository;
 import java.math.BigDecimal;
 import java.math.MathContext;
+import java.time.Clock;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NavigableMap;
+import java.util.NavigableSet;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeMap;
@@ -32,10 +40,13 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 class OnlineReferenceCalculator implements ReferenceCalculator {
 
+    private static final ZoneId KOREA = ZoneId.of("Asia/Seoul");
     private static final int EARLIER_DAYS = 6;
 
     private final LinkedProductQueryRepository linkedProductQueryRepository;
     private final OnlineSampleQueryRepository onlineSampleQueryRepository;
+    private final StoreReferenceQueryRepository storeReferenceQueryRepository;
+    private final Clock clock;
 
     @Override
     public ProductSource source() {
@@ -53,7 +64,38 @@ class OnlineReferenceCalculator implements ReferenceCalculator {
     }
 
     @Override
+    public BandRule bandRule() {
+        return new BandRule(30, 10);
+    }
+
+    @Override
     public List<ProductReference> calculateProducts(ReferenceScope scope) {
+        return findListings(scope).stream()
+                .flatMap(listings -> listings.findPriceDates(scope.from()).stream()
+                        .map(asOf -> toReference(
+                                listings.product(), asOf, PriceSummary.medianOf(listings.findPricesAt(asOf)))))
+                .toList();
+    }
+
+    @Override
+    public List<PriceGap> findPriceGaps(ReferenceScope recent) {
+        return findListings(recent).stream()
+                .flatMap(listings -> listings.findPriceDates(recent.from()).reversed().stream()
+                        .limit(1)
+                        .flatMap(latestDate ->
+                                findPriceGaps(listings.product().itemId(), listings.findPricesAt(latestDate))))
+                .toList();
+    }
+
+    private static Stream<PriceGap> findPriceGaps(long itemId, List<BigDecimal> onePiecePrices) {
+        if (SampleKind.POSTS.isFew(onePiecePrices.size())) {
+            return Stream.empty();
+        }
+        PriceSummary median = PriceSummary.medianOf(onePiecePrices);
+        return onePiecePrices.stream().map(price -> new PriceGap(itemId, median.gapPercentOf(price)));
+    }
+
+    private List<ProductListings> findListings(ReferenceScope scope) {
         Map<Long, List<LinkedProduct>> productsById = linkedProductQueryRepository.find(source(), scope).stream()
                 .collect(Collectors.groupingBy(LinkedProduct::id));
         if (productsById.isEmpty()) {
@@ -69,42 +111,31 @@ class OnlineReferenceCalculator implements ReferenceCalculator {
                         .findPrices(groupIds, scope.from().minusDays(EARLIER_DAYS), scope.to())
                         .stream()
                         .collect(Collectors.groupingBy(ListingPrice::groupId));
+        LocalDate today = LocalDate.now(clock.withZone(KOREA));
+        Map<Long, Integer> storePrices = storeReferenceQueryRepository.findLatestPrices(
+                productsById.keySet(), ProductSource.CHAMGAGYEOK.findOldestUsableDate(today));
         return productsById.values().stream()
-                .flatMap(links -> calculate(links, pricesByGroup, scope))
+                .map(links -> toListings(links, pricesByGroup, storePrices))
                 .toList();
     }
 
-    private Stream<ProductReference> calculate(
-            List<LinkedProduct> links, Map<Long, List<ListingPrice>> pricesByGroup, ReferenceScope scope) {
-        List<ListingPrice> prices = links.stream()
-                .flatMap(link -> pricesByGroup.getOrDefault(groupIdOf(link), List.of()).stream())
-                .toList();
-        Collection<NavigableMap<LocalDate, BigDecimal>> listings = prices.stream()
-                .collect(Collectors.groupingBy(
-                        ListingPrice::listingId,
-                        Collectors.toMap(
-                                ListingPrice::priceDate,
-                                OnlineReferenceCalculator::onePiecePrice,
-                                (first, second) -> first,
-                                () -> (NavigableMap<LocalDate, BigDecimal>) new TreeMap<LocalDate, BigDecimal>())))
-                .values();
+    private static ProductListings toListings(
+            List<LinkedProduct> links, Map<Long, List<ListingPrice>> pricesByGroup, Map<Long, Integer> storePrices) {
         LinkedProduct product = links.getFirst();
-        return prices.stream()
-                .map(ListingPrice::priceDate)
-                .filter(priceDate -> !priceDate.isBefore(scope.from()))
-                .collect(Collectors.toCollection(TreeSet::new))
-                .stream()
-                .map(asOf -> toReference(product, asOf, PriceSummary.medianOf(findLatestPrices(listings, asOf))));
-    }
-
-    private static List<BigDecimal> findLatestPrices(
-            Collection<NavigableMap<LocalDate, BigDecimal>> listings, LocalDate asOf) {
-        return listings.stream()
-                .map(prices -> prices.subMap(asOf.minusDays(EARLIER_DAYS), true, asOf, true)
-                        .lastEntry())
-                .filter(Objects::nonNull)
-                .map(Map.Entry::getValue)
-                .toList();
+        Optional<BigDecimal> storePrice = Optional.ofNullable(storePrices.get(product.id()))
+                .map(packPrice -> onePiecePrice(packPrice, product.packCount()));
+        Map<Long, NavigableMap<LocalDate, BigDecimal>> pricesByListing = new HashMap<>();
+        links.stream()
+                .flatMap(link -> pricesByGroup.getOrDefault(groupIdOf(link), List.of()).stream())
+                .forEach(listing -> {
+                    BigDecimal onlinePrice = onePiecePrice(listing.salePrice(), listing.packCount());
+                    if (storePrice.isEmpty() || PlausiblePrice.isPlausible(onlinePrice, storePrice.get())) {
+                        pricesByListing
+                                .computeIfAbsent(listing.listingId(), listingId -> new TreeMap<>())
+                                .put(listing.priceDate(), onlinePrice);
+                    }
+                });
+        return new ProductListings(product, pricesByListing.values());
     }
 
     private ProductReference toReference(LinkedProduct product, LocalDate asOf, PriceSummary onePiecePrices) {
@@ -117,12 +148,30 @@ class OnlineReferenceCalculator implements ReferenceCalculator {
                 product.unitPrice(prices.value()).orElse(null));
     }
 
-    private static BigDecimal onePiecePrice(ListingPrice price) {
-        return BigDecimal.valueOf(price.salePrice())
-                .divide(BigDecimal.valueOf(price.packCount()), MathContext.DECIMAL64);
+    private static BigDecimal onePiecePrice(int packPrice, int packCount) {
+        return BigDecimal.valueOf(packPrice).divide(BigDecimal.valueOf(packCount), MathContext.DECIMAL64);
     }
 
     private static Long groupIdOf(LinkedProduct link) {
         return Long.valueOf(link.code());
+    }
+
+    private record ProductListings(
+            LinkedProduct product, Collection<NavigableMap<LocalDate, BigDecimal>> onePiecePrices) {
+
+        NavigableSet<LocalDate> findPriceDates(LocalDate from) {
+            return onePiecePrices.stream()
+                    .flatMap(prices -> prices.tailMap(from, true).keySet().stream())
+                    .collect(Collectors.toCollection(TreeSet::new));
+        }
+
+        List<BigDecimal> findPricesAt(LocalDate asOf) {
+            return onePiecePrices.stream()
+                    .map(prices -> prices.subMap(asOf.minusDays(EARLIER_DAYS), true, asOf, true)
+                            .lastEntry())
+                    .filter(Objects::nonNull)
+                    .map(Map.Entry::getValue)
+                    .toList();
+        }
     }
 }

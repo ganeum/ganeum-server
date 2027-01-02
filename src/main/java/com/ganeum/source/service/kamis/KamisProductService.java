@@ -104,7 +104,6 @@ public class KamisProductService {
         return variety.gradeName();
     }
 
-    /** 이름은 item.kamis_product_rule의 CHECK와 같아야 한다. */
     private enum ProductRule {
         VARIETY {
             @Override

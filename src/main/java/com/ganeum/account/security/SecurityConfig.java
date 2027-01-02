@@ -46,7 +46,8 @@ public class SecurityConfig {
                 .exceptionHandling(errors ->
                         errors.authenticationEntryPoint(securityErrorHandler).accessDeniedHandler(securityErrorHandler))
                 .addFilterBefore(
-                        new TokenAuthenticationFilter(guestTokenService, accessTokenService, adminAccounts),
+                        new TokenAuthenticationFilter(
+                                guestTokenService, accessTokenService, adminAccounts, securityErrorHandler),
                         UsernamePasswordAuthenticationFilter.class)
                 .build();
     }

@@ -18,15 +18,20 @@ import jakarta.validation.constraints.NotBlank;
 import java.net.URI;
 import java.time.Instant;
 import java.time.LocalDate;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -101,6 +106,20 @@ class ApiResponseFormatTest {
                 .andExpect(jsonPath("$.detail").value("찾을 수 없어요."))
                 .andExpect(jsonPath("$.instance").value("/test-only/missing"))
                 .andExpect(jsonPath("$.data").doesNotExist());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"connection-lost", "no-connection"})
+    @DisplayName("DB에 연결하지 못하면 서버 오류가 아니라 잠시 뒤 다시 시도하라는 503이다")
+    void databaseFailureIsDataUnavailable(String failure) throws Exception {
+        // when
+        ResultActions response = mockMvc.perform(get("/test-only/database/" + failure));
+
+        // then
+        response.andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value("ERR_DATA_UNAVAILABLE"))
+                .andExpect(jsonPath("$.detail").value("지금은 정보를 불러올 수 없어요. 잠시 후 다시 시도해 주세요."));
     }
 
     @Test
@@ -202,6 +221,16 @@ class ApiResponseFormatTest {
         @GetMapping("/missing")
         Sample missing() {
             throw new ApiException(ErrorCode.NOT_FOUND);
+        }
+
+        @GetMapping("/database/connection-lost")
+        Sample loseConnection() {
+            throw new DataAccessResourceFailureException("Communications link failure");
+        }
+
+        @GetMapping("/database/no-connection")
+        Sample startTransaction() {
+            throw new CannotCreateTransactionException("Could not open JPA EntityManager for transaction");
         }
 
         @GetMapping("/boom")

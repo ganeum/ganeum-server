@@ -3,9 +3,11 @@ package com.ganeum.pricecheck.service;
 import com.ganeum.catalog.JudgeBands;
 import com.ganeum.catalog.ProductSource;
 import com.ganeum.pricecheck.judgment.Basis;
+import com.ganeum.pricecheck.judgment.Basis.ItemRange;
 import com.ganeum.pricecheck.judgment.Basis.ReferencePrice;
 import com.ganeum.pricecheck.judgment.BasisSelector;
 import com.ganeum.pricecheck.judgment.JudgmentSource;
+import com.ganeum.pricecheck.judgment.LikelyProducts.PricedProduct;
 import com.ganeum.pricecheck.repository.query.BasisQueryRepository;
 import com.ganeum.pricecheck.repository.query.BasisQueryRepository.StoredReference;
 import com.ganeum.pricecheck.repository.query.JudgeTargetQueryRepository.JudgedItem;
@@ -34,7 +36,11 @@ class BasisFinder {
         Optional<ReferencePrice> storePrice = product.flatMap(chosen -> findPrice(item, chosen, item.judgeSource()))
                 .or(() -> findItemPrice(item));
         Optional<ReferencePrice> onlinePrice = product.flatMap(chosen -> findPrice(item, chosen, ProductSource.ONLINE));
-        return BasisSelector.select(storePrice, onlinePrice, Optional.empty());
+        return BasisSelector.select(storePrice, onlinePrice, findItemRange(item));
+    }
+
+    List<PricedProduct> findProductsInRange(JudgedItem item, ItemRange range) {
+        return basisQueryRepository.findProductsInRange(item.id(), range);
     }
 
     private Optional<ReferencePrice> findPrice(JudgedItem item, JudgedProduct product, ProductSource source) {
@@ -76,6 +82,14 @@ class BasisFinder {
                         price.sampleCount(),
                         false,
                         price.asOf()));
+    }
+
+    private Optional<ItemRange> findItemRange(JudgedItem item) {
+        return findItemRange(item, item.judgeSource()).or(() -> findItemRange(item, ProductSource.ONLINE));
+    }
+
+    private Optional<ItemRange> findItemRange(JudgedItem item, ProductSource source) {
+        return basisQueryRepository.findItemRange(item.id(), source, oldestUsableDate(source));
     }
 
     private LocalDate oldestUsableDate(ProductSource source) {

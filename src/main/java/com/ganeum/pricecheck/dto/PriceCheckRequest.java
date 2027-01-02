@@ -6,20 +6,28 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.util.Objects;
 
 public record PriceCheckRequest(
         @NotNull Long itemId,
         Long productId,
+        Boolean notListed,
+        @Size(max = 60) String productName,
         @NotNull @Valid PurchaseSize size,
         @Min(1) @Max(99) Integer quantity,
         @NotNull @Min(1) @Max(10_000_000) Integer price,
         PriceLabel priceLabel) {
 
     public PriceCheckRequest {
+        notListed = Objects.requireNonNullElse(notListed, false);
         quantity = Objects.requireNonNullElse(quantity, 1);
         priceLabel = Objects.requireNonNullElse(priceLabel, PriceLabel.REGULAR);
+    }
+
+    public boolean lacksProduct() {
+        return productId == null && !notListed;
     }
 
     public Purchase toPurchase() {

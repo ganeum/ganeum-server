@@ -4,9 +4,9 @@ import static com.ganeum.global.jooq.Tables.ITEM;
 import static com.ganeum.global.jooq.Tables.PRODUCT;
 import static com.ganeum.global.jooq.Tables.PRODUCT_SOURCE_CODE;
 
+import com.ganeum.catalog.PackSize;
 import com.ganeum.catalog.ProductSource;
 import com.ganeum.catalog.Quantity;
-import com.ganeum.source.reference.PackSize;
 import com.ganeum.source.reference.ReferenceScope;
 import java.math.BigDecimal;
 import java.util.List;
@@ -34,7 +34,7 @@ public class LinkedProductQueryRepository {
                         PRODUCT.PACK_COUNT,
                         ITEM.COMPARE_AMOUNT,
                         ITEM.COMPARE_UNIT,
-                        ITEM.JUDGE_SOURCE)
+                        ITEM.JUDGE_SOURCE.convertFrom(ProductSource::valueOf))
                 .from(PRODUCT_SOURCE_CODE)
                 .join(PRODUCT)
                 .on(PRODUCT.ID.eq(PRODUCT_SOURCE_CODE.PRODUCT_ID))
@@ -56,19 +56,15 @@ public class LinkedProductQueryRepository {
             int packCount,
             BigDecimal compareAmount,
             String compareUnit,
-            String judgeSource) {
+            ProductSource judgeSource) {
 
         public Quantity compareBasis() {
             return Quantity.of(compareAmount, compareUnit);
         }
 
         public Optional<BigDecimal> unitPrice(BigDecimal price) {
-            if (amount == null) {
-                return Optional.empty();
-            }
-            boolean packagedGoods = judgeSource.equals(ProductSource.CHAMGAGYEOK.name());
-            return new PackSize(Quantity.of(amount, amountUnit), packCount, packagedGoods)
-                    .unitPrice(price, compareBasis());
+            return PackSize.of(amount, amountUnit, packCount, judgeSource)
+                    .flatMap(packSize -> packSize.unitPrice(price, compareBasis()));
         }
     }
 }

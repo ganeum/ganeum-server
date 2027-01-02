@@ -48,6 +48,7 @@ class PriceJudge {
 
     private final JudgeTargetQueryRepository judgeTargetQueryRepository;
     private final BasisFinder basisFinder;
+    private final StorePriceFinder storePriceFinder;
     private final Clock clock;
 
     JudgedPrice judge(PriceCheckRequest request) {
@@ -94,6 +95,8 @@ class PriceJudge {
         }
         List<Judgment> judgments = bases.stream()
                 .map(basis -> SourceJudge.judge(target.userUnitPrice(), basis))
+                .map(judgment -> storePriceFinder.addStorePrices(
+                        judgment, target.item(), target.product(), target.userUnitPrice()))
                 .toList();
         response.primarySource(bases.getFirst().source()).judgments(judgments);
         return switch (bases.getFirst()) {

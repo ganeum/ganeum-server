@@ -7,11 +7,14 @@ import com.ganeum.global.pagination.IdCursor;
 import com.ganeum.pricecheck.dto.PriceCheckListResponse;
 import com.ganeum.pricecheck.dto.PriceCheckListResponse.PriceCheckSummary;
 import com.ganeum.pricecheck.dto.PriceCheckResponse.Item;
+import com.ganeum.pricecheck.repository.command.PriceCheckRepository;
 import com.ganeum.pricecheck.repository.query.PriceCheckQueryRepository;
 import com.ganeum.pricecheck.repository.query.PriceCheckQueryRepository.SavedPriceCheck;
 import com.ganeum.pricecheck.repository.query.PriceCheckQueryRepository.SavedResult;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.resilience.annotation.Retryable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
@@ -23,6 +26,7 @@ import tools.jackson.databind.node.ObjectNode;
 public class PriceCheckHistoryService {
 
     private final PriceCheckQueryRepository priceCheckQueryRepository;
+    private final PriceCheckRepository priceCheckRepository;
     private final JsonMapper jsonMapper;
 
     @Transactional(readOnly = true)
@@ -49,6 +53,13 @@ public class PriceCheckHistoryService {
         List<PriceCheckSummary> pageItems = fetchedItems.subList(0, limit);
         return new PriceCheckListResponse(
                 pageItems, IdCursor.encode(pageItems.getLast().id()));
+    }
+
+    // 되묻기 답변과 교착이 생길 수 있다.
+    @Retryable(includes = PessimisticLockingFailureException.class, delay = 50, jitter = 25)
+    @Transactional
+    public void deletePriceChecks(long accountId) {
+        priceCheckRepository.deleteAllByAccountId(accountId);
     }
 
     private static PriceCheckSummary toSummary(SavedPriceCheck priceCheck) {

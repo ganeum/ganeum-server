@@ -1,15 +1,20 @@
 package com.ganeum.pricecheck.service;
 
+import com.ganeum.account.RequestGuard;
+import com.ganeum.account.UsageKind;
 import com.ganeum.global.error.InvalidFieldException;
 import com.ganeum.pricecheck.dto.ChoiceRequest;
 import com.ganeum.pricecheck.dto.PriceCheckRequest;
 import com.ganeum.pricecheck.dto.PriceCheckResponse;
+import com.ganeum.pricecheck.dto.PriceCheckResult;
 import com.ganeum.pricecheck.entity.CheckVia;
 import com.ganeum.pricecheck.entity.PriceCheck;
 import com.ganeum.pricecheck.entity.PriceCheckStatus;
 import com.ganeum.pricecheck.repository.command.PriceCheckRepository;
 import com.ganeum.pricecheck.repository.query.JudgeTargetQueryRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.resilience.annotation.Retryable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
@@ -18,17 +23,25 @@ import tools.jackson.databind.json.JsonMapper;
 @RequiredArgsConstructor
 public class PriceCheckService {
 
+    private static final int CHECKS_PER_DAY = 100;
     private static final int RECORD_NAME_MAX_LENGTH = 60;
 
+    private final RequestGuard requestGuard;
     private final PriceJudge priceJudge;
     private final ChoiceTokenService choiceTokenService;
     private final JudgeTargetQueryRepository judgeTargetQueryRepository;
     private final PriceCheckRepository priceCheckRepository;
     private final JsonMapper jsonMapper;
 
+    // 앞선 요청이 되돌려지면 기다리던 요청끼리 교착이 생길 수 있다.
+    @Retryable(includes = PessimisticLockingFailureException.class, delay = 50, jitter = 25)
     @Transactional
-    public PriceCheckResponse check(long accountId, PriceCheckRequest request) {
-        return respond(accountId, priceJudge.judgeOrAsk(request));
+    public PriceCheckResult check(long accountId, String idempotencyKey, PriceCheckRequest request) {
+        // 잘못된 요청이 사용량 행을 잠그지 않게 판정을 먼저 한다.
+        JudgedPrice judged = priceJudge.judgeOrAsk(request);
+        requestGuard.rejectDuplicate(accountId, idempotencyKey, "CHECK-01");
+        int remainingToday = requestGuard.countUse(accountId, UsageKind.PRICE_CHECK, CHECKS_PER_DAY);
+        return new PriceCheckResult(respond(accountId, judged), remainingToday);
     }
 
     @Transactional

@@ -12,11 +12,20 @@ public record UserResponse(
         String email,
         Defaults defaults,
         Instant createdAt,
-        Plan plan) {
+        Plan plan,
+        Limits limits) {
+
+    public record Limits(int ganeumiTurnsPerDay, int ganeumiTurnsLeft) {
+
+        public static Limits of(Plan plan, int turnsUsedToday) {
+            int turnsPerDay = plan.getGaneumiTurnsPerDay();
+            return new Limits(turnsPerDay, Math.max(turnsPerDay - turnsUsedToday, 0));
+        }
+    }
 
     public record Defaults(String region, String channel, String period) {}
 
-    public static UserResponse from(Account account) {
+    public static UserResponse of(Account account, int turnsUsedToday) {
         return new UserResponse(
                 account.getId(),
                 account.getNickname(),
@@ -24,6 +33,7 @@ public record UserResponse(
                 account.getEmail(),
                 new Defaults(account.getDefaultRegion(), account.getDefaultChannel(), account.getDefaultPeriod()),
                 account.getJoinedAt(),
-                account.getPlan());
+                account.getPlan(),
+                Limits.of(account.getPlan(), turnsUsedToday));
     }
 }

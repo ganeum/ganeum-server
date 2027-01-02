@@ -2,7 +2,6 @@ package com.ganeum.account.service;
 
 import com.ganeum.account.dto.SocialLoginRequest;
 import com.ganeum.account.dto.SocialLoginResponse;
-import com.ganeum.account.dto.UserResponse;
 import com.ganeum.account.entity.Account;
 import com.ganeum.account.entity.SocialProvider;
 import com.ganeum.account.repository.command.AccountRepository;
@@ -19,17 +18,20 @@ public class SocialLoginService {
     private final Map<SocialProvider, SocialClient> socialClients;
     private final AccountRepository accountRepository;
     private final MemberTokenService memberTokenService;
+    private final UserResponseAssembler userResponseAssembler;
     private final SignupTokenService signupTokenService;
 
     SocialLoginService(
             List<SocialClient> socialClients,
             AccountRepository accountRepository,
             MemberTokenService memberTokenService,
+            UserResponseAssembler userResponseAssembler,
             SignupTokenService signupTokenService) {
         this.socialClients =
                 socialClients.stream().collect(Collectors.toMap(SocialClient::provider, Function.identity()));
         this.accountRepository = accountRepository;
         this.memberTokenService = memberTokenService;
+        this.userResponseAssembler = userResponseAssembler;
         this.signupTokenService = signupTokenService;
     }
 
@@ -45,7 +47,7 @@ public class SocialLoginService {
 
     private SocialLoginResponse signIn(Account account) {
         return SocialLoginResponse.signedIn(
-                memberTokenService.issueTokens(account.getId()), UserResponse.from(account));
+                memberTokenService.issueTokens(account.getId()), userResponseAssembler.toResponse(account));
     }
 
     private SocialLoginResponse requireSignup(SocialClient socialClient, String providerSubject, String socialToken) {

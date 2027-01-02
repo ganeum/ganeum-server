@@ -5,7 +5,6 @@ import com.ganeum.account.dto.UserResponse;
 import com.ganeum.account.dto.UserUpdateRequest;
 import com.ganeum.account.entity.Account;
 import com.ganeum.account.repository.command.AccountRepository;
-import com.ganeum.account.repository.query.UserQueryRepository;
 import com.ganeum.global.error.ApiException;
 import com.ganeum.global.error.ErrorCode;
 import lombok.RequiredArgsConstructor;
@@ -16,12 +15,12 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class UserService {
 
-    private final UserQueryRepository userQueryRepository;
+    private final UserResponseAssembler userResponseAssembler;
     private final AccountRepository accountRepository;
 
     @Transactional(readOnly = true)
     public UserResponse getUser(long accountId) {
-        return userQueryRepository.findMember(accountId).orElseThrow(UserService::accountGone);
+        return userResponseAssembler.find(accountId).orElseThrow(UserService::accountGone);
     }
 
     @Transactional
@@ -34,7 +33,7 @@ public class UserService {
         if (defaults != null) {
             member.changeDefaults(defaults.region(), defaults.channel(), defaults.period());
         }
-        return UserResponse.from(member);
+        return userResponseAssembler.toResponse(member);
     }
 
     // 404로 답하면 앱이 다시 로그인시키지 않는다.

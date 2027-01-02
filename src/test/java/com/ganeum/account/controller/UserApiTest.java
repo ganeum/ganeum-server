@@ -1,6 +1,7 @@
 package com.ganeum.account.controller;
 
 import static com.ganeum.global.jooq.Tables.ACCOUNT;
+import static com.ganeum.global.jooq.Tables.DAILY_USAGE;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -9,6 +10,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.ganeum.IntegrationTestSupport;
 import com.ganeum.account.MemberFixture;
 import com.ganeum.account.service.AccessTokenService;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -55,7 +58,42 @@ class UserApiTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.defaults.channel").value("OFFLINE"))
                 .andExpect(jsonPath("$.data.defaults.period").value("3M"))
                 .andExpect(jsonPath("$.data.createdAt").value("2026-11-24T10:20:00+09:00"))
-                .andExpect(jsonPath("$.data.plan").value("FREE"));
+                .andExpect(jsonPath("$.data.plan").value("FREE"))
+                .andExpect(jsonPath("$.data.limits.ganeumiTurnsPerDay").value(20))
+                .andExpect(jsonPath("$.data.limits.ganeumiTurnsLeft").value(20));
+    }
+
+    @Test
+    @DisplayName("오늘 쓴 가느미 턴만 빼고, 어제 쓴 턴이나 판정 횟수는 빼지 않는다")
+    void countsOnlyTurnsOfToday() throws Exception {
+        // given
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
+        saveUsage(MEMBER_ID, today, "GANEUMI_TURN", 2);
+        saveUsage(MEMBER_ID, today, "PRICE_CHECK", 50);
+        saveUsage(MEMBER_ID, today.minusDays(1), "GANEUMI_TURN", 20);
+        saveUsage(OTHER_MEMBER_ID, today, "GANEUMI_TURN", 7);
+
+        // when, then
+        getMe(accessToken).andExpect(jsonPath("$.data.limits.ganeumiTurnsLeft").value(18));
+        updateMe(accessToken, "{\"nickname\": \"알뜰한곰\"}")
+                .andExpect(jsonPath("$.data.limits.ganeumiTurnsLeft").value(18));
+    }
+
+    @Test
+    @DisplayName("프리미엄 회원의 한도는 하루 200턴이고, 다 쓰면 0으로 보인다")
+    void premiumLimit() throws Exception {
+        // given
+        dslContext
+                .update(ACCOUNT)
+                .set(ACCOUNT.PLAN, "PREMIUM")
+                .where(ACCOUNT.ID.eq(MEMBER_ID))
+                .execute();
+        saveUsage(MEMBER_ID, LocalDate.now(ZoneId.of("Asia/Seoul")), "GANEUMI_TURN", 201);
+
+        // when, then
+        getMe(accessToken)
+                .andExpect(jsonPath("$.data.limits.ganeumiTurnsPerDay").value(200))
+                .andExpect(jsonPath("$.data.limits.ganeumiTurnsLeft").value(0));
     }
 
     @Test
@@ -172,6 +210,16 @@ class UserApiTest extends IntegrationTestSupport {
 
         // then
         response.andExpect(status().isForbidden());
+    }
+
+    private void saveUsage(long accountId, LocalDate usageDate, String kind, int used) {
+        dslContext
+                .insertInto(DAILY_USAGE)
+                .set(DAILY_USAGE.ACCOUNT_ID, accountId)
+                .set(DAILY_USAGE.USAGE_DATE, usageDate)
+                .set(DAILY_USAGE.KIND, kind)
+                .set(DAILY_USAGE.USED, used)
+                .execute();
     }
 
     private ResultActions updateMe(String token, String requestBody) throws Exception {

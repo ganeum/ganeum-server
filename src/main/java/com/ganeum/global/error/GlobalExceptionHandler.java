@@ -31,7 +31,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         if (exception instanceof InvalidFieldException invalidField) {
             problem.setProperty("errors", invalidField.getViolations());
         }
-        return handleExceptionInternal(exception, problem, new HttpHeaders(), errorCode.getStatus(), request);
+        HttpHeaders headers = new HttpHeaders();
+        if (exception instanceof RateLimitedException rateLimited) {
+            // toSeconds가 초 아래를 버린다.
+            headers.set(
+                    HttpHeaders.RETRY_AFTER,
+                    String.valueOf(rateLimited.getRetryAfter().toSeconds() + 1));
+        }
+        return handleExceptionInternal(exception, problem, headers, errorCode.getStatus(), request);
     }
 
     @ExceptionHandler(AuthenticationException.class)

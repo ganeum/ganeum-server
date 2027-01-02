@@ -31,11 +31,20 @@ public class ItemTrendService {
                 .orElseGet(() -> TrendResponse.none(priceTitleOf(item)));
     }
 
-    private static TrendResponse toResponse(TrendItem item, List<Point> points) {
+    private TrendResponse toResponse(TrendItem item, List<Point> points) {
         if (item.isIndex()) {
-            return TrendResponse.ofIndex(item.name() + " 물가 흐름", item.trendSource(), points);
+            return TrendResponse.ofIndex(indexTitleOf(item, points), item.trendSource(), points);
         }
         return TrendResponse.ofPrices(priceTitleOf(item), item.compareLabel(), item.trendSource(), points);
+    }
+
+    private String indexTitleOf(TrendItem item, List<Point> points) {
+        if (item.isStoreIndex()) {
+            int productCount = itemTrendQueryRepository.countIndexedProducts(
+                    item.id(), points.getFirst().date());
+            return "%s 상품 %d개의 가격 변화".formatted(item.name(), productCount);
+        }
+        return item.name() + " 물가 흐름";
     }
 
     private static String priceTitleOf(TrendItem item) {

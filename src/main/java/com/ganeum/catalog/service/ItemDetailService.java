@@ -110,7 +110,7 @@ public class ItemDetailService {
         }
         return switch (trendSource) {
             case "KAMIS" -> TrendKind.PRICE;
-            case "KOSIS" -> TrendKind.INDEX;
+            case "KOSIS", "CHAMGAGYEOK" -> TrendKind.INDEX;
             default -> TrendKind.NONE;
         };
     }

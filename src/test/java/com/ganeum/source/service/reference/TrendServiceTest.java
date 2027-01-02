@@ -1,12 +1,16 @@
 package com.ganeum.source.service.reference;
 
+import static com.ganeum.catalog.ReferenceFixture.saveStoreReference;
 import static com.ganeum.global.jooq.Tables.ITEM;
 import static com.ganeum.global.jooq.Tables.ITEM_REFERENCE;
 import static com.ganeum.global.jooq.Tables.ITEM_SOURCE_CODE;
 import static com.ganeum.global.jooq.Tables.ITEM_TREND_POINT;
 import static com.ganeum.global.jooq.Tables.KOSIS_INDEX;
+import static com.ganeum.global.jooq.Tables.PRODUCT;
 import static com.ganeum.source.SourcePriceFixture.link;
 import static com.ganeum.source.SourcePriceFixture.saveKamisPrice;
+import static com.ganeum.source.SourcePriceFixture.saveStorePrice;
+import static com.ganeum.source.SourcePriceFixture.saveStorePrices;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ganeum.IntegrationTestSupport;
@@ -22,6 +26,7 @@ import com.ganeum.source.service.PricesCollected;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -36,6 +41,9 @@ class TrendServiceTest extends IntegrationTestSupport {
     static final long EGG = 50L;
     static final long EGG_PRODUCT = 584L;
     static final long RAMEN = 115L;
+    static final long COLA = 179L;
+    static final long COCA_COLA = 345L;
+    static final long PEPSI = 346L;
     static final KamisVariety MILK_CARTON = new KamisVariety("500-9908-23", "흰우유", "-", 1, "L");
     static final KamisVariety GRADED_EGG = new KamisVariety("500-9903-21", "XL10구", "등급란", 10, "구");
 
@@ -44,6 +52,9 @@ class TrendServiceTest extends IntegrationTestSupport {
 
     @Autowired
     CatalogEditService catalogEditService;
+
+    @Autowired
+    TrendService trendService;
 
     @BeforeEach
     void setUpCatalog() {
@@ -104,6 +115,80 @@ class TrendServiceTest extends IntegrationTestSupport {
     }
 
     @Test
+    @DisplayName("참가격 추이는 두 조사에 모두 나온 매장끼리만 비교하고, 매장이 10곳보다 적은 상품은 뺀다")
+    void storeTrend() {
+        // given: 매장 10곳은 1,000원에서 1,100원으로 올랐고, 새로 조사한 매장은 9,000원에 판다
+        useStoreTrend(COLA);
+        LocalDate firstSurvey = SURVEY_DATE.minusMonths(1);
+        link(dslContext, COCA_COLA, ProductSource.CHAMGAGYEOK, "900001", "");
+        link(dslContext, PEPSI, ProductSource.CHAMGAGYEOK, "900002", "");
+        saveStorePrices(dslContext, 900_001, firstSurvey, 1, tenPrices(1000));
+        saveStorePrices(dslContext, 900_001, SURVEY_DATE, 1, tenPrices(1100));
+        saveStorePrice(dslContext, 900_001, SURVEY_DATE, 11, 9000, false, false);
+        saveStorePrices(dslContext, 900_002, firstSurvey, 1, 1000, 1000);
+        saveStorePrices(dslContext, 900_002, SURVEY_DATE, 1, 5000, 5000);
+        saveStoreReference(dslContext, COCA_COLA, firstSurvey, 1000, "55.56", 10);
+        saveStoreReference(dslContext, COCA_COLA, SURVEY_DATE, 1100, "61.11", 11);
+
+        // when
+        trendService.recalculate(FetchSource.CHAMGAGYEOK_PRICE, SURVEY_DATE, SURVEY_DATE);
+
+        // then
+        assertThat(describeTrend(COLA))
+                .containsExactly("CHAMGAGYEOK 2026-10-01 100.00", "CHAMGAGYEOK 2026-11-01 110.00");
+    }
+
+    @Test
+    @DisplayName("상품이 단종되어 더 계산하지 못하는 품목은 지난 추이를 지운다")
+    void removesStoreTrendOfRetiredProduct() {
+        // given
+        useStoreTrend(COLA);
+        LocalDate firstSurvey = SURVEY_DATE.minusMonths(1);
+        link(dslContext, COCA_COLA, ProductSource.CHAMGAGYEOK, "900001", "");
+        saveStorePrices(dslContext, 900_001, firstSurvey, 1, tenPrices(1000));
+        saveStorePrices(dslContext, 900_001, SURVEY_DATE, 1, tenPrices(1100));
+        saveStoreReference(dslContext, COCA_COLA, firstSurvey, 1000, "55.56", 10);
+        saveStoreReference(dslContext, COCA_COLA, SURVEY_DATE, 1100, "61.11", 10);
+        trendService.recalculate(FetchSource.CHAMGAGYEOK_PRICE, SURVEY_DATE, SURVEY_DATE);
+        assertThat(describeTrend(COLA)).hasSize(2);
+        dslContext
+                .update(PRODUCT)
+                .set(PRODUCT.RETIRED, true)
+                .where(PRODUCT.ID.eq(COCA_COLA))
+                .execute();
+
+        // when
+        trendService.recalculate(FetchSource.CHAMGAGYEOK_PRICE, SURVEY_DATE, SURVEY_DATE);
+
+        // then
+        assertThat(describeTrend(COLA)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("세일과 1+1 가격, 기준가를 만들지 않은 조사일은 참가격 추이에 쓰지 않는다")
+    void storeTrendIgnoresSaleAndIncompleteSurvey() {
+        // given
+        useStoreTrend(COLA);
+        LocalDate firstSurvey = SURVEY_DATE.minusMonths(1);
+        LocalDate incompleteSurvey = SURVEY_DATE.plusMonths(1);
+        link(dslContext, COCA_COLA, ProductSource.CHAMGAGYEOK, "900001", "");
+        for (int entpId = 1; entpId <= 30; entpId++) {
+            saveStorePrice(dslContext, 900_001, firstSurvey, entpId, 1000, false, false);
+            saveStorePrice(dslContext, 900_001, SURVEY_DATE, entpId, 500, entpId <= 10, entpId > 20);
+            saveStorePrice(dslContext, 900_001, incompleteSurvey, entpId, 9000, false, false);
+        }
+        saveStoreReference(dslContext, COCA_COLA, firstSurvey, 1000, "55.56", 30);
+        saveStoreReference(dslContext, COCA_COLA, SURVEY_DATE, 500, "27.78", 10);
+
+        // when
+        trendService.recalculate(FetchSource.CHAMGAGYEOK_PRICE, SURVEY_DATE, SURVEY_DATE);
+
+        // then: 11번부터 20번 매장만 정가다
+        assertThat(describeTrend(COLA))
+                .containsExactly("CHAMGAGYEOK 2026-10-01 100.00", "CHAMGAGYEOK 2026-11-01 50.00");
+    }
+
+    @Test
     @DisplayName("관리자가 추이 출처를 없애면 있던 추이도 바로 없어진다")
     void removesTrendWhenSourceIsNone() {
         // given
@@ -144,6 +229,18 @@ class TrendServiceTest extends IntegrationTestSupport {
 
         // then
         assertThat(describeTrend(RAMEN)).containsExactly("KOSIS 2026-11-01 102.25");
+    }
+
+    private void useStoreTrend(long itemId) {
+        dslContext
+                .update(ITEM)
+                .set(ITEM.TREND_SOURCE, "CHAMGAGYEOK")
+                .where(ITEM.ID.eq(itemId))
+                .execute();
+    }
+
+    private static int[] tenPrices(int price) {
+        return IntStream.generate(() -> price).limit(10).toArray();
     }
 
     private void publishCollected(FetchSource source) {

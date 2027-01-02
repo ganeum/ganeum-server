@@ -4,7 +4,6 @@ import com.ganeum.account.dto.CompareDefaults;
 import com.ganeum.account.dto.MemberTokens;
 import com.ganeum.account.dto.SignupRequest;
 import com.ganeum.account.dto.SignupResponse;
-import com.ganeum.account.dto.UserResponse;
 import com.ganeum.account.entity.Account;
 import com.ganeum.account.repository.command.AccountRepository;
 import com.ganeum.global.error.ApiException;
@@ -28,6 +27,7 @@ public class SignupService {
     private final SignupTokenService signupTokenService;
     private final GuestTokenService guestTokenService;
     private final MemberTokenService memberTokenService;
+    private final UserResponseAssembler userResponseAssembler;
     private final AccountRepository accountRepository;
     private final Clock clock;
 
@@ -53,7 +53,8 @@ public class SignupService {
         }
         Account member = saveMember(account);
         MemberTokens tokens = memberTokenService.issueTokens(member.getId());
-        return new SignupResponse(tokens.accessToken(), tokens.refreshToken(), UserResponse.from(member));
+        return new SignupResponse(
+                tokens.accessToken(), tokens.refreshToken(), userResponseAssembler.toResponse(member));
     }
 
     // 동시에 온 가입 요청은 위의 확인을 함께 통과할 수 있다.

@@ -9,6 +9,7 @@ import com.ganeum.catalog.CatalogFixture;
 import com.jayway.jsonpath.JsonPath;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
@@ -66,9 +67,16 @@ abstract class PriceCheckApiTestSupport extends IntegrationTestSupport {
     }
 
     ResultActions check(String token, String requestBody) throws Exception {
+        return check(token, UUID.randomUUID().toString(), requestBody);
+    }
+
+    ResultActions check(String token, String idempotencyKey, String requestBody) throws Exception {
         return send(
                 token,
-                post(PRICE_CHECKS).contentType(MediaType.APPLICATION_JSON).content(requestBody));
+                post(PRICE_CHECKS)
+                        .header("Idempotency-Key", idempotencyKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(requestBody));
     }
 
     ResultActions send(String token, MockHttpServletRequestBuilder request) throws Exception {

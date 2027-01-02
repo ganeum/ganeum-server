@@ -26,10 +26,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.web.servlet.ResultActions;
 
-// 아직 컨트롤러가 없는 경로라, 인증을 통과하면 404가 온다.
+// 컨트롤러가 없는 경로라, 인증을 통과하면 404가 온다.
 class AuthenticationTest extends IntegrationTestSupport {
 
-    static final String TOKEN_REQUIRED_ENDPOINT = "/api/v1/price-checks";
+    static final String TOKEN_REQUIRED_ENDPOINT = "/api/v1/no-controller";
     static final String MEMBER_ONLY_ENDPOINT = "/api/v1/users/me";
     static final Long MEMBER_ID = 7L;
     static final String ATTACKER_JWT_SECRET = "attacker-jwt-secret-that-is-32-bytes-long";

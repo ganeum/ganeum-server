@@ -7,6 +7,7 @@ import com.ganeum.pricecheck.judgment.JudgmentKind;
 import com.ganeum.pricecheck.judgment.JudgmentSource;
 import com.ganeum.pricecheck.judgment.RangePosition;
 import com.ganeum.pricecheck.judgment.SampleKind;
+import com.ganeum.pricecheck.judgment.StorePrices;
 import com.ganeum.pricecheck.judgment.Verdict;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -56,7 +57,8 @@ public record PriceCheckResponse(
             RangePosition position,
             Sample sample,
             boolean fewSamples,
-            LocalDate asOf) {}
+            LocalDate asOf,
+            @With StorePrices storePrices) {}
 
     public record Range(long low, long high) {}
 

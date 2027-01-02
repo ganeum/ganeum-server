@@ -9,7 +9,7 @@ import static org.jooq.impl.DSL.max;
 import static org.jooq.impl.DSL.selectOne;
 
 import com.ganeum.global.region.Region;
-import com.ganeum.source.reference.TrendPoint;
+import com.ganeum.source.dto.TrendResponse.Point;
 import com.ganeum.source.reference.TrendSource;
 import java.time.LocalDate;
 import java.util.List;
@@ -50,14 +50,14 @@ public class ItemTrendQueryRepository {
                 .fetchOptional(Record1::value1);
     }
 
-    public List<TrendPoint> findPoints(TrendItem item, LocalDate from) {
+    public List<Point> findPoints(TrendItem item, LocalDate from) {
         return dslContext
-                .select(ITEM_TREND_POINT.ITEM_ID, ITEM_TREND_POINT.POINT_DATE, ITEM_TREND_POINT.VALUE)
+                .select(ITEM_TREND_POINT.POINT_DATE, ITEM_TREND_POINT.VALUE)
                 .from(ITEM_TREND_POINT)
                 .where(isNationalTrendOf(item))
                 .and(ITEM_TREND_POINT.POINT_DATE.ge(from))
                 .orderBy(ITEM_TREND_POINT.POINT_DATE)
-                .fetch(Records.mapping(TrendPoint::new));
+                .fetch(Records.mapping(Point::new));
     }
 
     private static Condition isNationalTrendOf(TrendItem item) {

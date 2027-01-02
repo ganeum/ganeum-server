@@ -1,6 +1,6 @@
 package com.ganeum.source.controller;
 
-import com.ganeum.source.dto.ItemTrendResponse;
+import com.ganeum.source.dto.TrendResponse;
 import com.ganeum.source.service.ItemTrendService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,7 +17,7 @@ public class ItemTrendController {
     private final ItemTrendService itemTrendService;
 
     @GetMapping
-    public ItemTrendResponse getTrend(@PathVariable long itemId, @RequestParam(defaultValue = "3M") String period) {
+    public TrendResponse getTrend(@PathVariable long itemId, @RequestParam(defaultValue = "3M") String period) {
         return itemTrendService.getTrend(itemId, period);
     }
 }

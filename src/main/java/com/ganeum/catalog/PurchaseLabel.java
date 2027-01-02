@@ -1,18 +1,17 @@
-package com.ganeum.bookmark.service;
+package com.ganeum.catalog;
 
-import com.ganeum.catalog.SizeLabel;
 import java.math.BigDecimal;
 
-final class BookmarkLabel {
+public final class PurchaseLabel {
 
-    private BookmarkLabel() {}
+    private PurchaseLabel() {}
 
-    static String ofItem(
+    public static String ofItem(
             String itemName, String compareUnit, String compareLabel, BigDecimal amount, String unit, int quantity) {
         return itemName + " " + SizeLabel.of(amount, unit, compareUnit, compareLabel) + bundle(quantity);
     }
 
-    static String ofProduct(String productName, int quantity) {
+    public static String ofProduct(String productName, int quantity) {
         return productName + bundle(quantity);
     }
 

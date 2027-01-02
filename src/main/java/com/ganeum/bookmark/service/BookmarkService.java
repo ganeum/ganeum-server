@@ -17,6 +17,7 @@ import com.ganeum.bookmark.repository.query.BookmarkProductDetail;
 import com.ganeum.bookmark.repository.query.BookmarkProductTarget;
 import com.ganeum.bookmark.repository.query.BookmarkQueryRepository;
 import com.ganeum.bookmark.repository.query.BookmarkTargetQueryRepository;
+import com.ganeum.catalog.PurchaseLabel;
 import com.ganeum.global.error.ApiException;
 import com.ganeum.global.error.ErrorCode;
 import com.ganeum.global.pagination.IdCursor;
@@ -163,7 +164,7 @@ public class BookmarkService {
         return new BookmarkResponse(
                 BookmarkType.ITEM,
                 bookmark.id(),
-                BookmarkLabel.ofItem(
+                PurchaseLabel.ofItem(
                         bookmark.itemName(),
                         bookmark.compareUnit(),
                         bookmark.compareLabel(),
@@ -182,7 +183,7 @@ public class BookmarkService {
         return new BookmarkResponse(
                 BookmarkType.PRODUCT,
                 bookmark.id(),
-                BookmarkLabel.ofProduct(bookmark.productName(), bookmark.quantity()),
+                PurchaseLabel.ofProduct(bookmark.productName(), bookmark.quantity()),
                 new BookmarkResponse.ItemSummary(bookmark.itemId(), bookmark.itemName(), bookmark.itemIconKey()),
                 new BookmarkResponse.ProductSummary(bookmark.productId(), bookmark.productName()),
                 productSize(bookmark),

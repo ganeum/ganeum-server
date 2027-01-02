@@ -2,15 +2,20 @@ package com.ganeum.pricecheck.repository.query;
 
 import static com.ganeum.global.jooq.Tables.ITEM;
 import static com.ganeum.global.jooq.Tables.PRODUCT;
+import static org.jooq.impl.DSL.length;
+import static org.jooq.impl.DSL.val;
 
 import com.ganeum.catalog.PackSize;
 import com.ganeum.catalog.ProductSource;
 import com.ganeum.catalog.Quantity;
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.jooq.DSLContext;
+import org.jooq.Record6;
 import org.jooq.Records;
+import org.jooq.SelectJoinStep;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -35,6 +40,25 @@ public class JudgeTargetQueryRepository {
     }
 
     public Optional<JudgedProduct> findProduct(long itemId, long productId) {
+        return selectProducts()
+                .where(PRODUCT.ID.eq(productId), PRODUCT.ITEM_ID.eq(itemId), PRODUCT.RETIRED.isFalse())
+                .fetchOptional(Records.mapping(JudgedProduct::new));
+    }
+
+    public List<JudgedProduct> findSimilarProducts(long itemId, String cleanName, int limit) {
+        return selectProducts()
+                .where(PRODUCT.ITEM_ID.eq(itemId), PRODUCT.RETIRED.isFalse())
+                .and(PRODUCT.CLEAN_NAME.contains(cleanName).or(val(cleanName).contains(PRODUCT.CLEAN_NAME)))
+                .orderBy(length(PRODUCT.CLEAN_NAME), PRODUCT.ID)
+                .limit(limit)
+                .fetch(Records.mapping(JudgedProduct::new));
+    }
+
+    public int countProducts(long itemId) {
+        return dslContext.fetchCount(PRODUCT, PRODUCT.ITEM_ID.eq(itemId), PRODUCT.RETIRED.isFalse());
+    }
+
+    private SelectJoinStep<Record6<Long, String, String, BigDecimal, String, Integer>> selectProducts() {
         return dslContext
                 .select(
                         PRODUCT.ID,
@@ -43,13 +67,7 @@ public class JudgeTargetQueryRepository {
                         PRODUCT.AMOUNT,
                         PRODUCT.AMOUNT_UNIT,
                         PRODUCT.PACK_COUNT)
-                .from(PRODUCT)
-                .where(PRODUCT.ID.eq(productId), PRODUCT.ITEM_ID.eq(itemId), PRODUCT.RETIRED.isFalse())
-                .fetchOptional(Records.mapping(JudgedProduct::new));
-    }
-
-    public int countProducts(long itemId) {
-        return dslContext.fetchCount(PRODUCT, PRODUCT.ITEM_ID.eq(itemId), PRODUCT.RETIRED.isFalse());
+                .from(PRODUCT);
     }
 
     public record JudgedItem(

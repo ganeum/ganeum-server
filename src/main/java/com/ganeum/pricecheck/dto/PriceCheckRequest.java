@@ -1,5 +1,6 @@
 package com.ganeum.pricecheck.dto;
 
+import com.ganeum.catalog.ProductName;
 import com.ganeum.pricecheck.entity.PriceLabel;
 import com.ganeum.pricecheck.judgment.Purchase;
 import jakarta.validation.Valid;
@@ -28,6 +29,25 @@ public record PriceCheckRequest(
 
     public boolean lacksProduct() {
         return productId == null && !notListed;
+    }
+
+    public String cleanProductName() {
+        if (productName == null) {
+            return "";
+        }
+        return ProductName.of(productName).cleanName();
+    }
+
+    public PriceCheckRequest withProduct(long chosenProductId) {
+        return new PriceCheckRequest(itemId, chosenProductId, false, null, size, quantity, price, priceLabel);
+    }
+
+    public PriceCheckRequest withoutListedProduct(String unlistedName) {
+        String name = productName;
+        if (unlistedName != null) {
+            name = unlistedName;
+        }
+        return new PriceCheckRequest(itemId, null, true, name, size, quantity, price, priceLabel);
     }
 
     public Purchase toPurchase() {

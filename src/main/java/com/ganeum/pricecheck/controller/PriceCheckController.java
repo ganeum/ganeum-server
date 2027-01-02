@@ -1,6 +1,7 @@
 package com.ganeum.pricecheck.controller;
 
 import com.ganeum.account.LoginAccount;
+import com.ganeum.pricecheck.dto.ChoiceRequest;
 import com.ganeum.pricecheck.dto.PriceCheckRequest;
 import com.ganeum.pricecheck.dto.PriceCheckResponse;
 import com.ganeum.pricecheck.service.PriceCheckService;
@@ -23,5 +24,11 @@ public class PriceCheckController {
     public PriceCheckResponse check(
             @AuthenticationPrincipal LoginAccount account, @Valid @RequestBody PriceCheckRequest request) {
         return priceCheckService.check(account.accountId(), request);
+    }
+
+    @PostMapping("/choices")
+    public PriceCheckResponse answer(
+            @AuthenticationPrincipal LoginAccount account, @Valid @RequestBody ChoiceRequest choice) {
+        return priceCheckService.answer(account.accountId(), choice);
     }
 }

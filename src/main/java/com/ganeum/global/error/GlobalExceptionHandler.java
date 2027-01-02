@@ -28,6 +28,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     ResponseEntity<Object> handleApiException(ApiException exception, WebRequest request) {
         ErrorCode errorCode = exception.getErrorCode();
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(errorCode.getStatus(), exception.getMessage());
+        if (exception instanceof InvalidFieldException invalidField) {
+            problem.setProperty("errors", invalidField.getViolations());
+        }
         return handleExceptionInternal(exception, problem, new HttpHeaders(), errorCode.getStatus(), request);
     }
 

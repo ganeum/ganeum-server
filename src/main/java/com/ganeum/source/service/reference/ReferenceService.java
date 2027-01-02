@@ -47,7 +47,7 @@ public class ReferenceService {
             ReferenceBulkRepository referenceBulkRepository,
             ChamgagyeokSampleQueryRepository chamgagyeokSampleQueryRepository,
             Clock clock) {
-        // 온라인은 매장 기준가와 비교해 계산하므로, ProductSource 순서대로 참가격을 먼저 계산해야 한다.
+        // 온라인은 매장 기준가로 걸러 내므로 참가격을 먼저 계산해야 한다.
         this.calculators = calculators.stream()
                 .collect(Collectors.toMap(
                         ReferenceCalculator::source,

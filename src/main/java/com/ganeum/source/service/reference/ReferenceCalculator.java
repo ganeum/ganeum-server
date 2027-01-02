@@ -28,6 +28,5 @@ interface ReferenceCalculator {
 
     BandRule bandRule();
 
-    /** 표본이 한두 개면 기준가가 그 값과 같아져 폭이 좁게 나오므로, 표본이 적은 상품은 뺀다. */
     List<PriceGap> findPriceGaps(ReferenceScope recent);
 }

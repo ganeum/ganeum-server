@@ -3,6 +3,7 @@ package com.ganeum.source.reference;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ganeum.catalog.AmountUnit;
+import com.ganeum.catalog.PackSize;
 import com.ganeum.catalog.Quantity;
 import java.math.BigDecimal;
 import org.junit.jupiter.api.DisplayName;

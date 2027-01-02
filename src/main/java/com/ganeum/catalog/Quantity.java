@@ -1,6 +1,7 @@
 package com.ganeum.catalog;
 
 import java.math.BigDecimal;
+import java.math.MathContext;
 import java.math.RoundingMode;
 import java.util.Optional;
 import java.util.Set;
@@ -24,11 +25,15 @@ public record Quantity(BigDecimal amount, AmountUnit unit) {
     }
 
     public Optional<BigDecimal> unitPrice(BigDecimal price, Quantity compareBasis) {
+        return exactUnitPrice(price, compareBasis)
+                .map(unitPrice -> unitPrice.setScale(UNIT_PRICE_SCALE, RoundingMode.HALF_UP));
+    }
+
+    public Optional<BigDecimal> exactUnitPrice(BigDecimal price, Quantity compareBasis) {
         if (!isConvertibleTo(compareBasis.unit())) {
             return Optional.empty();
         }
-        return Optional.of(
-                price.multiply(compareBasis.amount()).divide(amount, UNIT_PRICE_SCALE, RoundingMode.HALF_UP));
+        return Optional.of(price.multiply(compareBasis.amount()).divide(amount, MathContext.DECIMAL64));
     }
 
     private boolean isConvertibleTo(AmountUnit compareUnit) {

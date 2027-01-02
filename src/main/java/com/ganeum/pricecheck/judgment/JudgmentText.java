@@ -1,6 +1,7 @@
 package com.ganeum.pricecheck.judgment;
 
 import com.ganeum.catalog.AmountUnit;
+import com.ganeum.pricecheck.judgment.Basis.ItemRange;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 
@@ -32,6 +33,30 @@ public final class JudgmentText {
                     case ML -> "용량으로 비교해요. 규격을 ml이나 L로 입력해 주세요.";
                     case M -> "길이로 비교해요. 규격을 m로 입력해 주세요.";
                 };
+    }
+
+    public static String referenceSentence(String itemName, ItemRange range, RangePosition position) {
+        String surveyed = range.asOf().format(MONTH_DAY) + "에 조사한 " + itemName + " 상품 ";
+        if (range.productCount() == 1) {
+            return surveyed + "하나" + comparedWithOnlyProduct(position) + ".";
+        }
+        return surveyed + range.productCount() + "개 중에서 " + placeInRange(position) + ".";
+    }
+
+    private static String comparedWithOnlyProduct(RangePosition position) {
+        return switch (position) {
+            case LOW -> "보다 싸요";
+            case MID -> "와 값이 같아요";
+            case HIGH -> "보다 비싸요";
+        };
+    }
+
+    private static String placeInRange(RangePosition position) {
+        return switch (position) {
+            case LOW -> "싼 쪽이에요";
+            case MID -> "가운데쯤이에요";
+            case HIGH -> "비싼 쪽이에요";
+        };
     }
 
     private static String basisName(JudgmentSource source) {

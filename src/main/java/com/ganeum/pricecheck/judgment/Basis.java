@@ -1,6 +1,7 @@
 package com.ganeum.pricecheck.judgment;
 
 import com.ganeum.catalog.JudgeBand;
+import com.ganeum.catalog.ProductSource;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
@@ -26,7 +27,8 @@ public sealed interface Basis {
             LocalDate asOf)
             implements Basis {}
 
-    record ItemRange(BigDecimal lowUnitPrice, BigDecimal highUnitPrice, int productCount, LocalDate asOf)
+    record ItemRange(
+            ProductSource foundIn, BigDecimal lowUnitPrice, BigDecimal highUnitPrice, int productCount, LocalDate asOf)
             implements Basis {
 
         @Override

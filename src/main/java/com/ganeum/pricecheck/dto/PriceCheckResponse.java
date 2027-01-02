@@ -5,6 +5,7 @@ import com.ganeum.pricecheck.entity.PriceCheckStatus;
 import com.ganeum.pricecheck.entity.PriceLabel;
 import com.ganeum.pricecheck.judgment.JudgmentKind;
 import com.ganeum.pricecheck.judgment.JudgmentSource;
+import com.ganeum.pricecheck.judgment.RangePosition;
 import com.ganeum.pricecheck.judgment.SampleKind;
 import com.ganeum.pricecheck.judgment.Verdict;
 import java.math.BigDecimal;
@@ -26,6 +27,8 @@ public record PriceCheckResponse(
         JudgmentSource primarySource,
         List<Judgment> judgments,
         String sentence,
+        List<LikelyProduct> likely,
+        Boolean more,
         NotFoundReason notFoundReason,
         Instant createdAt) {
 
@@ -47,9 +50,15 @@ public record PriceCheckResponse(
             BigDecimal bandPct,
             Long basisUnitPrice,
             String basisLabel,
+            Range range,
+            RangePosition position,
             Sample sample,
             boolean fewSamples,
             LocalDate asOf) {}
+
+    public record Range(long low, long high) {}
+
+    public record LikelyProduct(long id, String label) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Sample(Integer stores, Integer regions, Integer posts, Integer products) {

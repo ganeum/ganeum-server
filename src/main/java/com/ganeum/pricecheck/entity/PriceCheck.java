@@ -40,6 +40,10 @@ public class PriceCheck {
     @Enumerated(EnumType.STRING)
     private CheckVia via;
 
+    private boolean notListed;
+
+    private String recordName;
+
     private int inputPrice;
 
     @Enumerated(EnumType.STRING)

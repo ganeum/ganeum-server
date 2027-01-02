@@ -32,6 +32,7 @@ abstract class PriceCheckApiTestSupport extends IntegrationTestSupport {
     static final long SHIN_RAMEN = 79L;
     static final long YEOL_RAMEN = 81L;
     static final long TEUMSAE_RAMEN = 85L;
+    static final long NAMYANG_MILK = 197L;
     static final long MAEIL_MILK = 202L;
 
     static final long MEMBER_ID = 7L;

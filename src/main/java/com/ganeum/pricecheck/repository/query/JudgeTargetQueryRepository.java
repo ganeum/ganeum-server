@@ -48,6 +48,10 @@ public class JudgeTargetQueryRepository {
                 .fetchOptional(Records.mapping(JudgedProduct::new));
     }
 
+    public int countProducts(long itemId) {
+        return dslContext.fetchCount(PRODUCT, PRODUCT.ITEM_ID.eq(itemId), PRODUCT.RETIRED.isFalse());
+    }
+
     public record JudgedItem(
             long id,
             String name,

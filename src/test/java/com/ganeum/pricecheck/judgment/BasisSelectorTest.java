@@ -3,6 +3,7 @@ package com.ganeum.pricecheck.judgment;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ganeum.catalog.JudgeBand;
+import com.ganeum.catalog.ProductSource;
 import com.ganeum.pricecheck.judgment.Basis.ItemRange;
 import com.ganeum.pricecheck.judgment.Basis.ReferencePrice;
 import java.math.BigDecimal;
@@ -19,7 +20,8 @@ class BasisSelectorTest {
     static final ReferencePrice KAMIS = price(JudgmentSource.KAMIS, SampleKind.MARKETS, 48, false);
     static final ReferencePrice ONLINE = price(JudgmentSource.ONLINE, SampleKind.POSTS, 31, false);
     static final ReferencePrice FEW_ONLINE = price(JudgmentSource.ONLINE, SampleKind.POSTS, 4, true);
-    static final ItemRange RANGE = new ItemRange(BigDecimal.valueOf(616), BigDecimal.valueOf(1160), 22, AS_OF);
+    static final ItemRange RANGE =
+            new ItemRange(ProductSource.CHAMGAGYEOK, BigDecimal.valueOf(616), BigDecimal.valueOf(1160), 22, AS_OF);
 
     @Test
     @DisplayName("매장 가격을 맨 앞에 두고, 온라인 가격은 뒤에 따로 둔다")

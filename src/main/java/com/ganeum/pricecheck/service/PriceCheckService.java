@@ -1,5 +1,6 @@
 package com.ganeum.pricecheck.service;
 
+import com.ganeum.catalog.ProductName;
 import com.ganeum.pricecheck.dto.PriceCheckRequest;
 import com.ganeum.pricecheck.dto.PriceCheckResponse;
 import com.ganeum.pricecheck.entity.CheckVia;
@@ -14,6 +15,8 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 @RequiredArgsConstructor
 public class PriceCheckService {
+
+    private static final int RECORD_NAME_MAX_LENGTH = 60;
 
     private final PriceJudge priceJudge;
     private final PriceCheckRepository priceCheckRepository;
@@ -36,6 +39,8 @@ public class PriceCheckService {
                 .itemId(request.itemId())
                 .productId(request.productId())
                 .via(CheckVia.DIRECT)
+                .notListed(request.notListed())
+                .recordName(findRecordName(request))
                 .inputPrice(request.price())
                 .priceLabel(request.priceLabel())
                 .sizeAmount(request.size().amount())
@@ -51,5 +56,16 @@ public class PriceCheckService {
                 .createdAt(response.createdAt())
                 .build());
         return response.withId(saved.getId());
+    }
+
+    private static String findRecordName(PriceCheckRequest request) {
+        if (!request.notListed() || request.productName() == null) {
+            return null;
+        }
+        String cleanName = ProductName.of(request.productName()).cleanName();
+        if (cleanName.isEmpty()) {
+            return null;
+        }
+        return cleanName.substring(0, Math.min(cleanName.length(), RECORD_NAME_MAX_LENGTH));
     }
 }

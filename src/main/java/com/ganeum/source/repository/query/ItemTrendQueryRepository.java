@@ -3,13 +3,16 @@ package com.ganeum.source.repository.query;
 import static com.ganeum.global.jooq.Tables.ITEM;
 import static com.ganeum.global.jooq.Tables.ITEM_TREND_POINT;
 import static com.ganeum.global.jooq.Tables.PRODUCT;
+import static com.ganeum.global.jooq.Tables.PRODUCT_REFERENCE;
 import static org.jooq.impl.DSL.exists;
 import static org.jooq.impl.DSL.field;
 import static org.jooq.impl.DSL.max;
+import static org.jooq.impl.DSL.selectCount;
 import static org.jooq.impl.DSL.selectOne;
 
 import com.ganeum.global.region.Region;
 import com.ganeum.source.dto.TrendResponse.Point;
+import com.ganeum.source.reference.StorePriceIndex;
 import com.ganeum.source.reference.TrendSource;
 import java.time.LocalDate;
 import java.util.List;
@@ -17,6 +20,7 @@ import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
+import org.jooq.Field;
 import org.jooq.Record1;
 import org.jooq.Records;
 import org.springframework.stereotype.Repository;
@@ -60,6 +64,18 @@ public class ItemTrendQueryRepository {
                 .fetch(Records.mapping(Point::new));
     }
 
+    // 지수를 만들 때와 매장 수 기준이 같아야 한다.
+    public int countIndexedProducts(long itemId, LocalDate from) {
+        Field<Integer> surveyCount = field(selectCount()
+                .from(PRODUCT_REFERENCE)
+                .where(PRODUCT_REFERENCE.PRODUCT_ID.eq(PRODUCT.ID))
+                .and(PRODUCT_REFERENCE.SOURCE.eq(TrendSource.CHAMGAGYEOK.name()))
+                .and(PRODUCT_REFERENCE.REGION_CODE.eq(Region.NATIONAL.getCode()))
+                .and(PRODUCT_REFERENCE.SAMPLE_COUNT.ge(StorePriceIndex.MIN_STORES))
+                .and(PRODUCT_REFERENCE.AS_OF.ge(from)));
+        return dslContext.fetchCount(PRODUCT, PRODUCT.ITEM_ID.eq(itemId), PRODUCT.RETIRED.isFalse(), surveyCount.ge(2));
+    }
+
     private static Condition isNationalTrendOf(TrendItem item) {
         return ITEM_TREND_POINT
                 .ITEM_ID
@@ -71,7 +87,11 @@ public class ItemTrendQueryRepository {
     public record TrendItem(long id, String name, String compareLabel, String trendSource, boolean hasProducts) {
 
         public boolean isIndex() {
-            return trendSource.equals(TrendSource.KOSIS.name());
+            return trendSource.equals(TrendSource.KOSIS.name()) || isStoreIndex();
+        }
+
+        public boolean isStoreIndex() {
+            return trendSource.equals(TrendSource.CHAMGAGYEOK.name());
         }
     }
 }

@@ -110,6 +110,24 @@ class ItemDetailApiTest extends IntegrationTestSupport {
     }
 
     @Test
+    @DisplayName("매장 가격 변화로 추이를 만드는 품목은 추이 종류가 지수다")
+    void storeTrendIsIndex() throws Exception {
+        // given
+        dslContext
+                .update(ITEM)
+                .set(ITEM.TREND_SOURCE, "CHAMGAGYEOK")
+                .where(ITEM.ID.eq(ZUCCHINI))
+                .execute();
+        saveTrendPoint(dslContext, ZUCCHINI, "CHAMGAGYEOK", LocalDate.of(2026, 11, 1), "100");
+
+        // when
+        ResultActions response = item(ZUCCHINI, null);
+
+        // then
+        response.andExpect(jsonPath("$.data.trend").value("INDEX"));
+    }
+
+    @Test
     @DisplayName("상품으로 나눈 품목은 단위가격 범위를 주고, 북마크에 저장한 규격을 보내면 그 규격으로 환산한다")
     void rangeConvertedToRequestedSize() throws Exception {
         // given: 계란의 비교 단위는 30구다

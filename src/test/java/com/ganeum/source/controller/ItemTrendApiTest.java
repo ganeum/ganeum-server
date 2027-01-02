@@ -1,6 +1,8 @@
 package com.ganeum.source.controller;
 
+import static com.ganeum.catalog.ReferenceFixture.saveStoreReference;
 import static com.ganeum.catalog.ReferenceFixture.saveTrendPoint;
+import static com.ganeum.global.jooq.Tables.ITEM;
 import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -21,6 +23,10 @@ class ItemTrendApiTest extends IntegrationTestSupport {
     static final long ZUCCHINI = 11L;
     static final long MILK = 141L;
     static final long RAMEN = 115L;
+    static final long SAMYANG_RAMEN = 78L;
+    static final long SHIN_RAMEN = 79L;
+    static final long YEOL_RAMEN = 81L;
+    static final long TEUMSAE_RAMEN = 85L;
 
     String token;
 
@@ -88,6 +94,38 @@ class ItemTrendApiTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.unitLabel").isEmpty())
                 .andExpect(jsonPath("$.data.points[*].value").value(contains(101.5, 102.25)))
                 .andExpect(jsonPath("$.data.changePct").value(0.7));
+    }
+
+    @Test
+    @DisplayName("참가격 추이는 지수로 주고, 제목에 그 기간의 변화를 비교한 상품이 몇 개인지 적는다")
+    void storeIndexTrend() throws Exception {
+        // given: 틈새라면은 매장이 적고, 삼양라면은 한 번만 조사해서 비교하지 못했다
+        dslContext
+                .update(ITEM)
+                .set(ITEM.TREND_SOURCE, "CHAMGAGYEOK")
+                .where(ITEM.ID.eq(RAMEN))
+                .execute();
+        saveTrendPoint(dslContext, RAMEN, "CHAMGAGYEOK", LocalDate.of(2026, 10, 1), "100");
+        saveTrendPoint(dslContext, RAMEN, "CHAMGAGYEOK", LocalDate.of(2026, 11, 1), "103.20");
+        LocalDate october = LocalDate.of(2026, 10, 9);
+        LocalDate november = LocalDate.of(2026, 11, 6);
+        saveStoreReference(dslContext, SHIN_RAMEN, october, 4150, "830.00", 300);
+        saveStoreReference(dslContext, SHIN_RAMEN, november, 4150, "830.00", 300);
+        saveStoreReference(dslContext, YEOL_RAMEN, october, 3950, "790.00", 10);
+        saveStoreReference(dslContext, YEOL_RAMEN, november, 3950, "790.00", 10);
+        saveStoreReference(dslContext, TEUMSAE_RAMEN, october, 4500, "900.00", 9);
+        saveStoreReference(dslContext, TEUMSAE_RAMEN, november, 4500, "900.00", 9);
+        saveStoreReference(dslContext, SAMYANG_RAMEN, november, 4000, "800.00", 300);
+
+        // when
+        ResultActions response = trend(RAMEN, "");
+
+        // then
+        response.andExpect(jsonPath("$.data.kind").value("INDEX"))
+                .andExpect(jsonPath("$.data.title").value("라면 상품 2개의 가격 변화"))
+                .andExpect(jsonPath("$.data.source").value("CHAMGAGYEOK"))
+                .andExpect(jsonPath("$.data.unitLabel").isEmpty())
+                .andExpect(jsonPath("$.data.changePct").value(3.2));
     }
 
     @Test

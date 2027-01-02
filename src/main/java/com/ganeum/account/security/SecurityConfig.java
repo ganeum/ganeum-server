@@ -6,6 +6,7 @@ import com.ganeum.global.error.SecurityErrorHandler;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -36,6 +37,10 @@ public class SecurityConfig {
                         .hasRole("MEMBER")
                         .requestMatchers("/api/v1/auth/**", "/actuator/health")
                         .permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/price-checks", "/api/v1/price-checks/choices")
+                        .authenticated()
+                        .requestMatchers("/api/v1/price-checks/**")
+                        .hasRole("MEMBER")
                         // 여기에 없는 경로는 비회원도 부를 수 있다. 회원 전용 API는 반드시 더한다.
                         .requestMatchers("/api/v1/users/**", "/api/v1/bookmarks/**")
                         .hasRole("MEMBER")

@@ -5,6 +5,7 @@ import com.ganeum.account.LoginAccount;
 import com.ganeum.account.dto.GuestTokenResponse;
 import com.ganeum.account.entity.Account;
 import com.ganeum.account.repository.command.AccountRepository;
+import com.ganeum.global.token.OpaqueToken;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;

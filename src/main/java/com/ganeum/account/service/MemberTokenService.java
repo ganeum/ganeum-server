@@ -5,6 +5,7 @@ import com.ganeum.account.entity.RefreshToken;
 import com.ganeum.account.repository.command.RefreshTokenRepository;
 import com.ganeum.global.error.ApiException;
 import com.ganeum.global.error.ErrorCode;
+import com.ganeum.global.token.OpaqueToken;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;

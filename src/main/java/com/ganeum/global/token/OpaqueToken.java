@@ -1,4 +1,4 @@
-package com.ganeum.account.service;
+package com.ganeum.global.token;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -7,20 +7,20 @@ import java.security.SecureRandom;
 import java.util.Base64;
 
 /** DB가 유출돼도 쓸 수 없도록 원문 대신 {@link #hash}만 저장한다. */
-final class OpaqueToken {
+public final class OpaqueToken {
 
     private static final int RANDOM_BYTE_LENGTH = 32;
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private OpaqueToken() {}
 
-    static String generate(String prefix) {
+    public static String generate(String prefix) {
         byte[] randomBytes = new byte[RANDOM_BYTE_LENGTH];
         SECURE_RANDOM.nextBytes(randomBytes);
         return prefix + Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes);
     }
 
-    static byte[] hash(String token) {
+    public static byte[] hash(String token) {
         try {
             return MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8));
         } catch (NoSuchAlgorithmException exception) {

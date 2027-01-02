@@ -29,6 +29,8 @@ public record PriceCheckResponse(
         String sentence,
         List<LikelyProduct> likely,
         Boolean more,
+        Question question,
+        @With String choiceToken,
         NotFoundReason notFoundReason,
         Instant createdAt) {
 
@@ -59,6 +61,10 @@ public record PriceCheckResponse(
     public record Range(long low, long high) {}
 
     public record LikelyProduct(long id, String label) {}
+
+    public record Question(QuestionReason reason, String title, List<Option> options) {}
+
+    public record Option(String id, String label, String detail) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Sample(Integer stores, Integer regions, Integer posts, Integer products) {

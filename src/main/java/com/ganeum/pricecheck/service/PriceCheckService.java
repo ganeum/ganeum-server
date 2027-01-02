@@ -44,6 +44,8 @@ public class PriceCheckService {
         return new PriceCheckResult(respond(accountId, judged), remainingToday);
     }
 
+    // 이력 전체 삭제와 교착이 생길 수 있다.
+    @Retryable(includes = PessimisticLockingFailureException.class, delay = 50, jitter = 25)
     @Transactional
     public PriceCheckResponse answer(long accountId, ChoiceRequest choice) {
         if (choice.notListed() == (choice.optionId() != null)) {

@@ -11,4 +11,8 @@ public interface PriceCheckRepository extends JpaRepository<PriceCheck, Long> {
     @Modifying
     @Query("DELETE FROM PriceCheck priceCheck WHERE priceCheck.id = :id")
     void deleteSavedCheck(long id);
+
+    @Modifying
+    @Query("DELETE FROM PriceCheck priceCheck WHERE priceCheck.accountId = :accountId")
+    void deleteAllByAccountId(long accountId);
 }

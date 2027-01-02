@@ -140,7 +140,7 @@ public class ItemDetailService {
         }
 
         BigDecimal convertExactly(BigDecimal unitPrice) {
-            return compareBasis.unitPrice(unitPrice, shown).orElseThrow();
+            return compareBasis.exactUnitPrice(unitPrice, shown).orElseThrow();
         }
     }
 }

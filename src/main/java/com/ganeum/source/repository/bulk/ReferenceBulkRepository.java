@@ -45,7 +45,7 @@ public class ReferenceBulkRepository {
     public boolean hasReferenceAt(ProductSource source, LocalDate asOf) {
         return dslContext.fetchExists(
                         PRODUCT_REFERENCE, PRODUCT_REFERENCE.SOURCE.eq(source.name()), PRODUCT_REFERENCE.AS_OF.eq(asOf))
-                && dslContext.fetchExists(
+                || dslContext.fetchExists(
                         ITEM_REFERENCE, ITEM_REFERENCE.SOURCE.eq(source.name()), ITEM_REFERENCE.AS_OF.eq(asOf));
     }
 
@@ -146,6 +146,10 @@ public class ReferenceBulkRepository {
                         .join(PRODUCT)
                         .on(PRODUCT.ID.eq(PRODUCT_REFERENCE.PRODUCT_ID))
                         .where(PRODUCT_REFERENCE.SOURCE.eq(source.name()), PRODUCT_REFERENCE.UNIT_PRICE.isNotNull())
+                        .and(PRODUCT_REFERENCE
+                                .SOURCE
+                                .ne(ProductSource.ONLINE.name())
+                                .or(PRODUCT_REFERENCE.FEW_SAMPLES.isFalse()))
                         .and(PRODUCT_REFERENCE.AS_OF.between(scope.from(), scope.to()))
                         .and(isItemIn(scope, PRODUCT.ITEM_ID))
                         .and(PRODUCT.RETIRED.isFalse())

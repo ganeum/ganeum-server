@@ -25,6 +25,7 @@ class VerdictCalculatorTest {
         "10500, 10000, 5.0, EXPENSIVE, 5.0",
         "8770, 10000, 12.3, CHEAP, -12.3",
         "11229, 10000, 12.3, NORMAL, 12.2",
+        "2104, 2003.81, 5.0, NORMAL, 4.9",
         "20000, 10000, 30.0, EXPENSIVE, 100.0"
     })
     void exactBandIsNotNormal(

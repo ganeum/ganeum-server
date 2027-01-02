@@ -72,8 +72,7 @@ class OnlineReferenceCalculator implements ReferenceCalculator {
     public List<ProductReference> calculateProducts(ReferenceScope scope) {
         return findListings(scope).stream()
                 .flatMap(listings -> listings.findPriceDates(scope.from()).stream()
-                        .map(asOf -> toReference(
-                                listings.product(), asOf, PriceSummary.medianOf(listings.findPricesAt(asOf)))))
+                        .flatMap(asOf -> findReference(listings, asOf).stream()))
                 .toList();
     }
 
@@ -127,25 +126,25 @@ class OnlineReferenceCalculator implements ReferenceCalculator {
         Map<Long, NavigableMap<LocalDate, BigDecimal>> pricesByListing = new HashMap<>();
         links.stream()
                 .flatMap(link -> pricesByGroup.getOrDefault(groupIdOf(link), List.of()).stream())
-                .forEach(listing -> {
-                    BigDecimal onlinePrice = onePiecePrice(listing.salePrice(), listing.packCount());
-                    if (storePrice.isEmpty() || PlausiblePrice.isPlausible(onlinePrice, storePrice.get())) {
-                        pricesByListing
-                                .computeIfAbsent(listing.listingId(), listingId -> new TreeMap<>())
-                                .put(listing.priceDate(), onlinePrice);
-                    }
-                });
-        return new ProductListings(product, pricesByListing.values());
+                .forEach(listing -> pricesByListing
+                        .computeIfAbsent(listing.listingId(), listingId -> new TreeMap<>())
+                        .put(listing.priceDate(), onePiecePrice(listing.salePrice(), listing.packCount())));
+        return new ProductListings(product, storePrice, pricesByListing.values());
     }
 
-    private ProductReference toReference(LinkedProduct product, LocalDate asOf, PriceSummary onePiecePrices) {
-        PriceSummary prices = onePiecePrices.multiply(product.packCount());
-        return ProductReference.of(
+    private Optional<ProductReference> findReference(ProductListings listings, LocalDate asOf) {
+        List<BigDecimal> onePiecePrices = listings.findPricesAt(asOf);
+        if (onePiecePrices.isEmpty()) {
+            return Optional.empty();
+        }
+        LinkedProduct product = listings.product();
+        PriceSummary prices = PriceSummary.medianOf(onePiecePrices).multiply(product.packCount());
+        return Optional.of(ProductReference.of(
                 new ReferenceKey(product.id(), source(), Region.NATIONAL, asOf),
                 BasisKind.MEDIAN,
                 SampleKind.POSTS,
                 prices,
-                product.unitPrice(prices.value()).orElse(null));
+                product.unitPrice(prices.value()).orElse(null)));
     }
 
     private static BigDecimal onePiecePrice(int packPrice, int packCount) {
@@ -157,7 +156,9 @@ class OnlineReferenceCalculator implements ReferenceCalculator {
     }
 
     private record ProductListings(
-            LinkedProduct product, Collection<NavigableMap<LocalDate, BigDecimal>> onePiecePrices) {
+            LinkedProduct product,
+            Optional<BigDecimal> storePrice,
+            Collection<NavigableMap<LocalDate, BigDecimal>> onePiecePrices) {
 
         NavigableSet<LocalDate> findPriceDates(LocalDate from) {
             return onePiecePrices.stream()
@@ -171,7 +172,12 @@ class OnlineReferenceCalculator implements ReferenceCalculator {
                             .lastEntry())
                     .filter(Objects::nonNull)
                     .map(Map.Entry::getValue)
+                    .filter(this::isPlausible)
                     .toList();
+        }
+
+        private boolean isPlausible(BigDecimal onlinePrice) {
+            return storePrice.isEmpty() || PlausiblePrice.isPlausible(onlinePrice, storePrice.get());
         }
     }
 }

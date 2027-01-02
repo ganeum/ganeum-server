@@ -2,6 +2,7 @@ package com.ganeum.source.service.reference;
 
 import static com.ganeum.catalog.ReferenceFixture.saveStoreReference;
 import static com.ganeum.global.jooq.Tables.ITEM_JUDGE_BAND;
+import static com.ganeum.global.jooq.Tables.ITEM_REFERENCE;
 import static com.ganeum.global.jooq.Tables.ITEM_SOURCE_CODE;
 import static com.ganeum.global.jooq.Tables.KAMIS_PRICE;
 import static com.ganeum.global.jooq.Tables.ONLINE_PRICE;
@@ -21,6 +22,9 @@ import com.ganeum.catalog.CatalogFixture;
 import com.ganeum.catalog.ProductSource;
 import com.ganeum.global.jooq.tables.records.ProductReferenceRecord;
 import com.ganeum.source.SourcePriceFixture.KamisVariety;
+import com.ganeum.source.entity.FetchSource;
+import com.ganeum.source.service.FetchParams;
+import com.ganeum.source.service.PricesCollected;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
@@ -326,6 +330,80 @@ class ReferenceServiceTest extends IntegrationTestSupport {
             assertThat(online.getPrice()).isEqualTo(5000);
             assertThat(online.getSampleCount()).isEqualTo(1);
         });
+    }
+
+    @Test
+    @DisplayName("판매글의 마지막 값이 매장의 3배를 넘으면, 전날의 정상 값으로 되돌려 세지 않는다")
+    void doesNotReviveEarlierPriceOfImplausibleListing() {
+        // given
+        saveStoreReference(dslContext, FIVE_PACK_RAMEN, today.minusDays(20), 4500, "900", 300);
+        saveListing(dslContext, 1L, RAMEN_GROUP_ID, 1);
+        saveListing(dslContext, 2L, RAMEN_GROUP_ID, 1);
+        saveListingPrice(dslContext, 1L, LAST_PRICE_DATE.minusDays(1), 900);
+        saveListingPrice(dslContext, 1L, LAST_PRICE_DATE, 4000);
+        saveListingPrice(dslContext, 2L, LAST_PRICE_DATE, 1000);
+
+        // when
+        referenceService.recalculate(ProductSource.ONLINE, LAST_PRICE_DATE, LAST_PRICE_DATE);
+
+        // then
+        assertThat(reference(FIVE_PACK_RAMEN, LAST_PRICE_DATE)).satisfies(online -> {
+            assertThat(online.getPrice()).isEqualTo(5000);
+            assertThat(online.getSampleCount()).isEqualTo(1);
+        });
+    }
+
+    @Test
+    @DisplayName("판매글이 5개보다 적은 온라인 기준가로는 품목 범위를 만들지 않는다")
+    void noOnlineRangeFromFewListings() {
+        // given
+        for (long listingId = 1; listingId <= 5; listingId++) {
+            saveListing(dslContext, listingId, RAMEN_GROUP_ID, 5);
+            if (listingId < 5) {
+                saveListingPrice(dslContext, listingId, LAST_PRICE_DATE, 4500);
+            }
+        }
+
+        // when, then: 판매글이 4개다
+        referenceService.recalculate(ProductSource.ONLINE, LAST_PRICE_DATE, LAST_PRICE_DATE);
+        assertThat(onlineReference(FIVE_PACK_RAMEN).getFewSamples()).isTrue();
+        assertThat(dslContext.fetchCount(ITEM_REFERENCE)).isZero();
+
+        // when, then: 첫날에 품목 범위가 없어도, 다음 날 수집이 첫날을 다시 계산하지 않는다
+        LocalDate nextDate = LAST_PRICE_DATE.plusDays(1);
+        dslContext.update(PRODUCT_REFERENCE).set(PRODUCT_REFERENCE.PRICE, 1).execute();
+        saveListingPrice(dslContext, 1L, nextDate, 4500);
+        referenceService.recalculate(ProductSource.ONLINE, nextDate, nextDate);
+        assertThat(reference(FIVE_PACK_RAMEN, LAST_PRICE_DATE).getPrice()).isEqualTo(1);
+
+        // when, then: 판매글이 5개다
+        saveListingPrice(dslContext, 5L, nextDate, 4500);
+        referenceService.recalculate(ProductSource.ONLINE, nextDate, nextDate);
+        assertThat(dslContext.fetchSingle(ITEM_REFERENCE)).satisfies(range -> {
+            assertThat(range.getAsOf()).isEqualTo(nextDate);
+            assertThat(range.getSampleCount()).isEqualTo(1);
+        });
+    }
+
+    @Test
+    @DisplayName("참가격을 새로 받으면, 그 전에 계산한 온라인 기준가에서도 이상값을 뺀다")
+    void rechecksOnlinePricesAfterStorePrices() {
+        // given
+        LocalDate onlineDate = today.minusDays(3);
+        saveListing(dslContext, 1L, RAMEN_GROUP_ID, 1);
+        saveListingPrice(dslContext, 1L, onlineDate, 9550);
+        referenceService.recalculate(ProductSource.ONLINE, onlineDate, onlineDate);
+        assertThat(onlineReference(FIVE_PACK_RAMEN).getPrice()).isEqualTo(47750);
+        saveStoreReference(dslContext, FIVE_PACK_RAMEN, today.minusDays(60), 4500, "900", 300);
+
+        // when
+        referenceService.recalculateAfterCollection(
+                new PricesCollected(FetchSource.CHAMGAGYEOK_PRICE, 1L, FetchParams.ofDates(today, today)));
+
+        // then
+        assertThat(references(FIVE_PACK_RAMEN))
+                .extracting(ProductReferenceRecord::getSource)
+                .containsExactly("CHAMGAGYEOK");
     }
 
     @Test

@@ -27,7 +27,7 @@ public record RegionAverage(Region region, SampleKind sampleKind, PriceSummary p
         List<SurveySample> marketSamples = withoutLowerGrade(samples.stream()
                 .filter(sample -> sample.region().isPresent() && !sample.isRegionAverage())
                 .toList());
-        if (marketSamples.size() < 2) {
+        if (countDistinct(marketSamples, SurveySample::marketCode) < 2) {
             return List.of();
         }
         PriceSummary national = PriceSummary.averageOf(pricesOf(marketSamples));

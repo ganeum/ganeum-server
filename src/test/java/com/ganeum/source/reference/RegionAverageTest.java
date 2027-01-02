@@ -96,7 +96,7 @@ class RegionAverageTest {
                 .containsExactly(BigDecimal.valueOf(20), BigDecimal.ZERO, BigDecimal.valueOf(20));
         assertThat(RegionAverage.findMarketGaps(List.of(region("1000", 2550), region("1101", 2800))))
                 .isEmpty();
-        assertThat(RegionAverage.findMarketGaps(List.of(market("1101", "A", 800))))
+        assertThat(RegionAverage.findMarketGaps(List.of(market("1101", "A", 800), market("1101", "A", 1600))))
                 .isEmpty();
     }
 

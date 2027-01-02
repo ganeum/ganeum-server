@@ -77,6 +77,18 @@ class ItemDetailApiTest extends IntegrationTestSupport {
     }
 
     @Test
+    @DisplayName("규격으로 환산한 가격을 반올림하기 전 값으로 싸다와 비싸다의 경계를 구한다")
+    void verdictEdgesUseUnroundedPrice() throws Exception {
+        // given: 1kg에 4,000.04원이면 100g에 400.004원이다
+        saveItemPrice(dslContext, APPLE, today, "4000.04");
+
+        // when, then
+        item(APPLE, "100G")
+                .andExpect(jsonPath("$.data.reference.price").value(400))
+                .andExpect(jsonPath("$.data.reference.expensiveAtLeast").value(461));
+    }
+
+    @Test
     @DisplayName("기준가와 함께 싸다고 보는 가격과 비싸다고 보는 가격을 품목의 판정 폭으로 계산해 준다")
     void verdictEdgesOfItem() throws Exception {
         // given: 폭을 아직 구하지 못한 애호박에는 KAMIS 기본 폭 15%를 쓴다

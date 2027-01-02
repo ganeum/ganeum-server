@@ -38,6 +38,7 @@ public record PackSize(Quantity total, int packCount, boolean packagedGoods) {
 
     private boolean isCountedByPack() {
         BigDecimal pieceAmount = total.amount().divide(BigDecimal.valueOf(packCount), 2, RoundingMode.HALF_UP);
-        return packagedGoods && total.unit() != AmountUnit.EA && pieceAmount.compareTo(HEAVIEST_PIECE) <= 0;
+        boolean isWeightOrVolume = total.unit() == AmountUnit.G || total.unit() == AmountUnit.ML;
+        return packagedGoods && isWeightOrVolume && pieceAmount.compareTo(HEAVIEST_PIECE) <= 0;
     }
 }

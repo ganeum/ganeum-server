@@ -75,14 +75,19 @@ public class ReferenceService {
         LocalDate to = collected.params().to();
         switch (collected.source()) {
             case KAMIS_RETAIL -> recalculate(ProductSource.KAMIS, from, to);
-            case CHAMGAGYEOK_PRICE -> recalculate(ProductSource.CHAMGAGYEOK, from, to);
+            case CHAMGAGYEOK_PRICE -> recalculateStorePrices(from, to);
             case ONLINE_PRICE -> recalculate(ProductSource.ONLINE, from, to);
             case CHAMGAGYEOK_CSV ->
                 chamgagyeokSampleQueryRepository
                         .findPeriod(collected.fetchId())
-                        .ifPresent(period -> recalculate(ProductSource.CHAMGAGYEOK, period.from(), period.to()));
+                        .ifPresent(period -> recalculateStorePrices(period.from(), period.to()));
             case CHAMGAGYEOK_GOOD, CHAMGAGYEOK_STORE, KOSIS_INDEX -> {}
         }
+    }
+
+    private void recalculateStorePrices(LocalDate from, LocalDate to) {
+        recalculate(ProductSource.CHAMGAGYEOK, from, to);
+        recalculate(ProductSource.ONLINE, ProductSource.ONLINE.findOldestUsableDate(today()), today());
     }
 
     @TransactionalEventListener

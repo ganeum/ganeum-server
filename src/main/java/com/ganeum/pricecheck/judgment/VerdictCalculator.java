@@ -26,13 +26,12 @@ public final class VerdictCalculator {
         return Verdict.EXPENSIVE;
     }
 
-    // 정확히 5%인 값도 나누면 4.9999…%가 되므로, 버리기 전에 넷째 자리로 맞춘다.
     private static BigDecimal findDifferencePercent(BigDecimal userUnitPrice, BigDecimal basisUnitPrice) {
         return userUnitPrice
                 .subtract(basisUnitPrice)
                 .multiply(HUNDRED)
                 .divide(basisUnitPrice, MathContext.DECIMAL64)
-                .setScale(4, RoundingMode.HALF_UP)
+                .setScale(8, RoundingMode.HALF_UP)
                 .setScale(1, RoundingMode.DOWN);
     }
 

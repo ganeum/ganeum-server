@@ -60,6 +60,17 @@ class UnitPriceCalculatorTest {
     }
 
     @Test
+    @DisplayName("길이로 입력한 라면을 한 개로 세지 않는다")
+    void doesNotCountLengthAsPiece() {
+        // given
+        Purchase oneMeter = purchase("1", "M", 1, 900);
+
+        // when, then
+        assertThat(UnitPriceCalculator.calculate(oneMeter, Optional.empty(), ONE_PIECE, ProductSource.CHAMGAGYEOK))
+                .isEmpty();
+    }
+
+    @Test
     @DisplayName("120g짜리 라면 5개는 라면 한 개 값으로 바꾼다")
     void countsPackagedPieces() {
         // given

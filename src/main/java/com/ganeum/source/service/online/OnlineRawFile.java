@@ -57,7 +57,7 @@ final class OnlineRawFile {
         private static final int MAX_NAME_LENGTH = 300;
 
         boolean isStorable() {
-            return name.length() <= MAX_NAME_LENGTH && isPrice(salePrice) && isPrice(discountPrice);
+            return name.length() <= MAX_NAME_LENGTH && salePrice > 0 && isPrice(salePrice) && isPrice(discountPrice);
         }
 
         private static boolean isPrice(long value) {
